@@ -1,0 +1,196 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { DiagnosticDB } from "../src/db/DiagnosticDB";
+import { MIGRATIONS } from "../src/db/migrations";
+
+function makeDb(): DiagnosticDB {
+  const db = new DiagnosticDB({ path: ":memory:" });
+  db.open();
+  // Apply schema so queries work
+  const raw = (db as unknown as { connection(): import("better-sqlite3").Database }).connection;
+  // Access the internal db directly via reflection for schema setup
+  const internal = (db as unknown as { db: import("better-sqlite3").Database }).db;
+  for (const migration of MIGRATIONS) {
+    for (const stmt of migration.statements) {
+      internal.exec(stmt);
+    }
+  }
+  return db;
+}
+
+describe("DiagnosticDB lifecycle", () => {
+  it("isOpen() returns true after open()", () => {
+    const db = new DiagnosticDB({ path: ":memory:" });
+    expect(db.isOpen()).toBe(false);
+    db.open();
+    expect(db.isOpen()).toBe(true);
+    db.close();
+  });
+
+  it("isOpen() returns false after close()", () => {
+    const db = new DiagnosticDB({ path: ":memory:" });
+    db.open();
+    db.close();
+    expect(db.isOpen()).toBe(false);
+  });
+
+  it("throws if queried before open", () => {
+    const db = new DiagnosticDB({ path: ":memory:" });
+    expect(() => db.getRuns()).toThrowError(/not open/i);
+  });
+
+  it("throws after close()", () => {
+    const db = new DiagnosticDB({ path: ":memory:" });
+    db.open();
+    db.close();
+    expect(() => db.getRuns()).toThrowError(/not open/i);
+  });
+
+  it("close() is safe to call when already closed", () => {
+    const db = new DiagnosticDB({ path: ":memory:" });
+    db.open();
+    db.close();
+    expect(() => db.close()).not.toThrow();
+  });
+});
+
+describe("DiagnosticDB queries (empty DB)", () => {
+  let db: DiagnosticDB;
+
+  beforeEach(() => {
+    db = makeDb();
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it("getRuns() returns empty array", () => {
+    expect(db.getRuns()).toEqual([]);
+  });
+
+  it("getEvidenceByRun() returns empty array", () => {
+    expect(db.getEvidenceByRun("run-1")).toEqual([]);
+  });
+
+  it("getArtifactsByRun() returns empty array", () => {
+    expect(db.getArtifactsByRun("run-1")).toEqual([]);
+  });
+
+  it("getDriftHistory() returns empty array", () => {
+    expect(db.getDriftHistory("run-1")).toEqual([]);
+  });
+
+  it("getTokenMetricsByRun() returns empty array", () => {
+    expect(db.getTokenMetricsByRun("run-1")).toEqual([]);
+  });
+
+  it("getJournalEntries() returns empty array", () => {
+    expect(db.getJournalEntries("run-1")).toEqual([]);
+  });
+});
+
+describe("DiagnosticDB queries (with data)", () => {
+  let db: DiagnosticDB;
+  let internal: import("better-sqlite3").Database;
+
+  beforeEach(() => {
+    db = makeDb();
+    internal = (db as unknown as { db: import("better-sqlite3").Database }).db;
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it("getRuns() maps columns to Run interface", () => {
+    internal
+      .prepare(
+        "INSERT INTO runs(id, host, started_at, ended_at, status) VALUES (?,?,?,?,?)"
+      )
+      .run("r1", "host-a", "2026-01-01T00:00:00Z", null, "success");
+
+    const runs = db.getRuns();
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({
+      id: "r1",
+      host: "host-a",
+      startedAt: "2026-01-01T00:00:00Z",
+      status: "success"
+    });
+  });
+
+  it("getEvidenceByRun() filters by runId", () => {
+    internal
+      .prepare(
+        "INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)"
+      )
+      .run("e1", "run-A", "L3", "IP check", "ok");
+    internal
+      .prepare(
+        "INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)"
+      )
+      .run("e2", "run-B", "L4", "TCP check", "warn");
+
+    const results = db.getEvidenceByRun("run-A");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ id: "e1", runId: "run-A", osiLayer: "L3" });
+  });
+
+  it("getArtifactsByRun() maps columns to ArtifactRecord", () => {
+    internal
+      .prepare(
+        "INSERT INTO artifacts(id, run_id, artifact_type, hash, size_bytes, diff_status) VALUES (?,?,?,?,?,?)"
+      )
+      .run("a1", "run-A", "pcap", "abc123", 512, "same");
+
+    const results = db.getArtifactsByRun("run-A");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ id: "a1", sizeBytes: 512, diffStatus: "same" });
+  });
+
+  it("getDriftHistory() maps columns to DriftRecord", () => {
+    internal
+      .prepare(
+        "INSERT INTO drift_history(baseline_run_id, compared_run_id, dimension, summary, changed) VALUES (?,?,?,?,?)"
+      )
+      .run("r0", "r1", "routing", "route changed", 1);
+
+    const results = db.getDriftHistory("r1");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      baselineRunId: "r0",
+      comparedRunId: "r1",
+      changed: true
+    });
+  });
+
+  it("getTokenMetricsByRun() maps columns to TokenMetric", () => {
+    internal
+      .prepare(
+        "INSERT INTO token_metrics(run_id, model, prompt_tokens, completion_tokens, total_tokens, cost_usd) VALUES (?,?,?,?,?,?)"
+      )
+      .run("run-A", "gpt-4", 100, 50, 150, 0.003);
+
+    const results = db.getTokenMetricsByRun("run-A");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({
+      runId: "run-A",
+      model: "gpt-4",
+      promptTokens: 100,
+      totalTokens: 150
+    });
+  });
+
+  it("getJournalEntries() maps columns to JournalEntry", () => {
+    internal
+      .prepare(
+        "INSERT INTO journal_entries(run_id, timestamp, message, level) VALUES (?,?,?,?)"
+      )
+      .run("run-A", "2026-01-01T01:00:00Z", "scan started", "info");
+
+    const results = db.getJournalEntries("run-A");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ runId: "run-A", message: "scan started", level: "info" });
+  });
+});

@@ -9,6 +9,9 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
 - Prepared statements are centralized in src/db/queries.ts; types in src/db/types.ts
 - One test per DB query method (tests/db.test.ts); migration tests in tests/migrations.test.ts
 - Use `npm test` (vitest) and `npx tsc --noEmit` for quality checks
+- better-sqlite3 is a native module — if NODE_MODULE_VERSION mismatch occurs, run `npm rebuild better-sqlite3`
+- Row mappers use `Record<string, unknown>` casts for better-sqlite3 `.all()` results (no generic overload)
+- Tests access internal `db` property via `(db as unknown as { db: Database }).db` for seeding data
 
 ---
 
@@ -35,4 +38,19 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
   - `import.meta.url` is used to compute `DUET_ROOT` at module load time — works with ESM (`"type": "module"` in package.json)
   - `:memory:` is a special SQLite path accepted without parent-dir validation (used for tests)
   - `resolveDbPath` is the single source of truth for DB path; always import it instead of reading env directly
+---
+
+## 2026-03-20 - US-003
+- Replaced stub DiagnosticDB with real better-sqlite3 adapter
+- Added `close()` method; `isOpen()` now checks `db.open` property from better-sqlite3
+- All query methods use synchronous `connection().prepare(sql).all(...)` — no async, no Promises
+- `connection()` private method throws "DiagnosticDB is not open" when `db` is null or closed
+- Explicit row mapper functions (`rowToRun`, `rowToEvidence`, etc.) typed via `Record<string, unknown>`
+- Installed `@types/better-sqlite3` as devDependency; ran `npm rebuild better-sqlite3` due to NODE_MODULE_VERSION mismatch
+- Expanded tests/db.test.ts: lifecycle tests (open/close/guard), empty-DB queries, and data-seeded queries (17→28 tests)
+- Files changed: `src/db/DiagnosticDB.ts`, `tests/db.test.ts`, `package.json`, `package-lock.json`
+- **Learnings for future iterations:**
+  - `(db as unknown as { db: Database }).db` is the pattern to access private `db` for test seeding
+  - better-sqlite3 `.all()` returns `unknown[]` — cast each row to `Record<string, unknown>` then map
+  - Native modules need `npm rebuild` when Node version changes; keep this in mind for CI environments
 ---

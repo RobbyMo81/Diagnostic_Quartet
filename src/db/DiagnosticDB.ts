@@ -1,0 +1,140 @@
+import Database from "better-sqlite3";
+
+import type {
+  ArtifactRecord,
+  DriftRecord,
+  EvidenceRecord,
+  JournalEntry,
+  Run,
+  TokenMetric
+} from "./types";
+
+import { QUERIES } from "./queries";
+
+export interface DiagnosticDBOptions {
+  path: string;
+}
+
+export class DiagnosticDB {
+  public readonly path: string;
+  private db: Database.Database | null = null;
+
+  public constructor(options: DiagnosticDBOptions) {
+    this.path = options.path;
+  }
+
+  public open(): this {
+    this.db = new Database(this.path, { readonly: false });
+    return this;
+  }
+
+  public close(): void {
+    if (this.db) {
+      this.db.close();
+      this.db = null;
+    }
+  }
+
+  public isOpen(): boolean {
+    return this.db !== null && this.db.open;
+  }
+
+  public getRuns(): Run[] {
+    const stmt = this.connection().prepare(QUERIES.runs);
+    return (stmt.all() as Array<Record<string, unknown>>).map(rowToRun);
+  }
+
+  public getEvidenceByRun(runId: string): EvidenceRecord[] {
+    const stmt = this.connection().prepare(QUERIES.evidenceByRun);
+    return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToEvidence);
+  }
+
+  public getArtifactsByRun(runId: string): ArtifactRecord[] {
+    const stmt = this.connection().prepare(QUERIES.artifactsByRun);
+    return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToArtifact);
+  }
+
+  public getDriftHistory(runId: string): DriftRecord[] {
+    const stmt = this.connection().prepare(QUERIES.driftHistory);
+    return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToDrift);
+  }
+
+  public getTokenMetricsByRun(runId: string): TokenMetric[] {
+    const stmt = this.connection().prepare(QUERIES.tokenMetricsByRun);
+    return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToTokenMetric);
+  }
+
+  public getJournalEntries(runId: string): JournalEntry[] {
+    const stmt = this.connection().prepare(QUERIES.journalByRun);
+    return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToJournalEntry);
+  }
+
+  private connection(): Database.Database {
+    if (!this.db || !this.db.open) {
+      throw new Error("DiagnosticDB is not open. Call open() before querying.");
+    }
+    return this.db;
+  }
+}
+
+function rowToRun(row: Record<string, unknown>): Run {
+  return {
+    id: row["id"] as string,
+    host: row["host"] as string,
+    startedAt: row["started_at"] as string,
+    endedAt: row["ended_at"] as string | undefined,
+    status: row["status"] as Run["status"]
+  };
+}
+
+function rowToEvidence(row: Record<string, unknown>): EvidenceRecord {
+  return {
+    id: row["id"] as string,
+    runId: row["run_id"] as string,
+    osiLayer: row["osi_layer"] as string,
+    title: row["title"] as string,
+    status: row["status"] as EvidenceRecord["status"],
+    details: row["details"] as string | undefined
+  };
+}
+
+function rowToArtifact(row: Record<string, unknown>): ArtifactRecord {
+  return {
+    id: row["id"] as string,
+    runId: row["run_id"] as string,
+    artifactType: row["artifact_type"] as string,
+    hash: row["hash"] as string,
+    sizeBytes: row["size_bytes"] as number,
+    diffStatus: row["diff_status"] as ArtifactRecord["diffStatus"]
+  };
+}
+
+function rowToDrift(row: Record<string, unknown>): DriftRecord {
+  return {
+    baselineRunId: row["baseline_run_id"] as string,
+    comparedRunId: row["compared_run_id"] as string,
+    dimension: row["dimension"] as string,
+    summary: row["summary"] as string,
+    changed: Boolean(row["changed"])
+  };
+}
+
+function rowToTokenMetric(row: Record<string, unknown>): TokenMetric {
+  return {
+    runId: row["run_id"] as string,
+    model: row["model"] as string,
+    promptTokens: row["prompt_tokens"] as number,
+    completionTokens: row["completion_tokens"] as number,
+    totalTokens: row["total_tokens"] as number,
+    costUsd: row["cost_usd"] as number | undefined
+  };
+}
+
+function rowToJournalEntry(row: Record<string, unknown>): JournalEntry {
+  return {
+    runId: row["run_id"] as string,
+    timestamp: row["timestamp"] as string,
+    message: row["message"] as string,
+    level: row["level"] as JournalEntry["level"]
+  };
+}

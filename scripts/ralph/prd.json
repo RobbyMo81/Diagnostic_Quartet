@@ -47,8 +47,8 @@
         "Tests pass"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Wired better-sqlite3 into DiagnosticDB. Added close(). All queries use synchronous prepared statements. Guards throw on closed DB. Row mappers typed explicitly. Rebuilt native module for current Node version. 28 tests pass."
     },
     {
       "id": "US-004",

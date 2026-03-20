@@ -1,0 +1,25 @@
+{
+  "name": "diagnostic-duet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Diagnostic Duet seed project",
+  "scripts": {
+    "dev": "vite src/ui",
+    "build": "tsc --noEmit && vite build src/ui",
+    "preview": "vite preview src/ui",
+    "test": "vitest run",
+    "open": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.12.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2",
+    "vitest": "^3.0.8"
+  }
+}
