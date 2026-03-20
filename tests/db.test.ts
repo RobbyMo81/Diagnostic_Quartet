@@ -139,14 +139,17 @@ describe("DiagnosticDB queries (with data)", () => {
     expect(results[0]).toMatchObject({ id: "a1", sizeBytes: 512, diffStatus: "same" });
   });
 
-  it("getDriftHistory() maps columns to DriftRecord", () => {
+  it("getDriftHistory() maps columns to DriftRecord by host", () => {
+    internal
+      .prepare("INSERT INTO runs(id, host, started_at, ended_at, status) VALUES (?,?,?,?,?)")
+      .run("r1", "host-drift", "2026-01-01T00:00:00Z", null, "success");
     internal
       .prepare(
         "INSERT INTO drift_history(baseline_run_id, compared_run_id, dimension, summary, changed) VALUES (?,?,?,?,?)"
       )
       .run("r0", "r1", "routing", "route changed", 1);
 
-    const results = db.getDriftHistory("r1");
+    const results = db.getDriftHistory("host-drift");
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({
       baselineRunId: "r0",
@@ -402,5 +405,65 @@ describe("DiagnosticDB token ledger and cost queries (US-007)", () => {
     const entry = results.find((r) => r.model === "gpt-4");
     expect(entry).toBeDefined();
     expect(entry?.totalTokens).toBeGreaterThanOrEqual(150);
+  });
+});
+
+describe("DiagnosticDB cross-run drift and comparison (US-008)", () => {
+  let db: DiagnosticDB;
+  let internal: import("better-sqlite3").Database;
+
+  beforeEach(() => {
+    db = makeDb();
+    internal = (db as unknown as { db: import("better-sqlite3").Database }).db;
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it("getDriftHistory(hostPath) returns drift records for a host, excluding artifact dimensions", () => {
+    internal
+      .prepare("INSERT INTO runs(id, host, started_at, ended_at, status) VALUES (?,?,?,?,?)")
+      .run("run-1", "host-x", "2026-01-01T00:00:00Z", null, "success");
+    // routing dimension — should be included
+    internal
+      .prepare("INSERT INTO drift_history(baseline_run_id, compared_run_id, dimension, summary, changed) VALUES (?,?,?,?,?)")
+      .run("run-0", "run-1", "routing", "route changed", 1);
+    // artifact dimension — should be excluded
+    internal
+      .prepare("INSERT INTO drift_history(baseline_run_id, compared_run_id, dimension, summary, changed) VALUES (?,?,?,?,?)")
+      .run("run-0", "run-1", "artifact", "artifact changed", 0);
+
+    const results = db.getDriftHistory("host-x");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ dimension: "routing", changed: true });
+  });
+
+  it("compareRuns(runIdA, runIdB) identifies added, removed, unchanged, and changed evidence", () => {
+    // run-A has L3/IP (ok) and L4/TCP (ok)
+    internal.prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)").run("e1", "run-A", "L3", "IP check", "ok");
+    internal.prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)").run("e2", "run-A", "L4", "TCP check", "ok");
+    // run-B has L3/IP (warn — changed), L5/Session (ok — added); L4/TCP removed
+    internal.prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)").run("e3", "run-B", "L3", "IP check", "warn");
+    internal.prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)").run("e4", "run-B", "L5", "Session check", "ok");
+
+    const results = db.compareRuns("run-A", "run-B");
+    const byTitle = Object.fromEntries(results.map((r) => [r.title, r]));
+
+    expect(byTitle["IP check"]?.comparison).toBe("changed");
+    expect(byTitle["TCP check"]?.comparison).toBe("removed");
+    expect(byTitle["Session check"]?.comparison).toBe("added");
+  });
+
+  it("getOSIBlockingChain(runId) returns the lowest blocked or failed layer", () => {
+    internal.prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)").run("e1", "run-A", "L3", "IP check", "ok");
+    internal.prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)").run("e2", "run-A", "L5", "Session check", "error");
+    internal.prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)").run("e3", "run-A", "L4", "TCP check", "warn");
+
+    const result = db.getOSIBlockingChain("run-A");
+    expect(result).toBeDefined();
+    // L4 sorts before L5 alphabetically, and both are error/warn — L4 is lowest
+    expect(result?.osiLayer).toBe("L4");
+    expect(result?.status).toBe("warn");
   });
 });

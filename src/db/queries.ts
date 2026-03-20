@@ -9,6 +9,8 @@ export const QUERY_KEYS = {
   artifactsByRun: "artifactsByRun",
   artifactsByRunAndType: "artifactsByRunAndType",
   driftHistory: "driftHistory",
+  driftHistoryByHost: "driftHistoryByHost",
+  osiBlockingChain: "osiBlockingChain",
   tokenMetricsByRun: "tokenMetricsByRun",
   tokenLedgerByRun: "tokenLedgerByRun",
   tokenTrendDays: "tokenTrendDays",
@@ -36,6 +38,18 @@ export const QUERIES: Record<QueryKey, string> = {
     "SELECT id, run_id, artifact_type, hash, size_bytes, diff_status FROM artifacts WHERE run_id = ? AND artifact_type = ?",
   driftHistory:
     "SELECT baseline_run_id, compared_run_id, dimension, summary, changed FROM drift_history WHERE compared_run_id = ?",
+  driftHistoryByHost: [
+    "SELECT dh.baseline_run_id, dh.compared_run_id, dh.dimension, dh.summary, dh.changed",
+    "FROM drift_history dh",
+    "JOIN runs r ON dh.compared_run_id = r.id",
+    "WHERE r.host = ? AND dh.dimension != 'artifact'",
+    "ORDER BY r.started_at DESC"
+  ].join(" "),
+  osiBlockingChain: [
+    "SELECT osi_layer, title, status FROM evidence_records",
+    "WHERE run_id = ? AND status IN ('error', 'warn')",
+    "ORDER BY osi_layer ASC LIMIT 1"
+  ].join(" "),
   tokenMetricsByRun:
     "SELECT run_id, model, prompt_tokens, completion_tokens, total_tokens, cost_usd FROM token_metrics WHERE run_id = ?",
   tokenLedgerByRun:

@@ -65,3 +65,19 @@ export interface CostByRunEntry {
   totalTokens: number;
   totalCostUsd: number;
 }
+
+export type ComparisonStatus = "unchanged" | "added" | "removed" | "changed";
+
+export interface RunComparisonEntry {
+  osiLayer: string;
+  title: string;
+  statusA?: EvidenceRecord["status"];
+  statusB?: EvidenceRecord["status"];
+  comparison: ComparisonStatus;
+}
+
+export interface OSIBlockingEntry {
+  osiLayer: string;
+  title: string;
+  status: "warn" | "error";
+}

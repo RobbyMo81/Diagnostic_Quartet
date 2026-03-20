@@ -2,11 +2,14 @@ import Database from "better-sqlite3";
 
 import type {
   ArtifactRecord,
+  ComparisonStatus,
   CostByRunEntry,
   DriftRecord,
   EvidenceRecord,
   JournalEntry,
+  OSIBlockingEntry,
   Run,
+  RunComparisonEntry,
   RunStatus,
   TokenMetric,
   TokenTrendEntry
@@ -106,9 +109,55 @@ export class DiagnosticDB {
     return (stmt.all(runId, type) as Array<Record<string, unknown>>).map(rowToArtifact);
   }
 
-  public getDriftHistory(runId: string): DriftRecord[] {
-    const stmt = this.connection().prepare(QUERIES.driftHistory);
-    return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToDrift);
+  public getDriftHistory(hostPath: string): DriftRecord[] {
+    const stmt = this.connection().prepare(QUERIES.driftHistoryByHost);
+    return (stmt.all(hostPath) as Array<Record<string, unknown>>).map(rowToDrift);
+  }
+
+  public compareRuns(runIdA: string, runIdB: string): RunComparisonEntry[] {
+    const evidA = this.getFindings(runIdA);
+    const evidB = this.getFindings(runIdB);
+
+    const mapA = new Map<string, EvidenceRecord["status"]>();
+    for (const e of evidA) mapA.set(JSON.stringify([e.osiLayer, e.title]), e.status);
+
+    const mapB = new Map<string, EvidenceRecord["status"]>();
+    for (const e of evidB) mapB.set(JSON.stringify([e.osiLayer, e.title]), e.status);
+
+    const allKeys = new Set([...mapA.keys(), ...mapB.keys()]);
+    const result: RunComparisonEntry[] = [];
+
+    for (const key of allKeys) {
+      const [osiLayer, title] = JSON.parse(key) as [string, string];
+      const statusA = mapA.get(key);
+      const statusB = mapB.get(key);
+
+      let comparison: ComparisonStatus;
+      if (statusA !== undefined && statusB === undefined) {
+        comparison = "removed";
+      } else if (statusA === undefined && statusB !== undefined) {
+        comparison = "added";
+      } else if (statusA === statusB) {
+        comparison = "unchanged";
+      } else {
+        comparison = "changed";
+      }
+
+      result.push({ osiLayer, title, statusA, statusB, comparison });
+    }
+
+    return result;
+  }
+
+  public getOSIBlockingChain(runId: string): OSIBlockingEntry | undefined {
+    const stmt = this.connection().prepare(QUERIES.osiBlockingChain);
+    const row = stmt.get(runId) as Record<string, unknown> | undefined;
+    if (!row) return undefined;
+    return {
+      osiLayer: row["osi_layer"] as string,
+      title: row["title"] as string,
+      status: row["status"] as "warn" | "error"
+    };
   }
 
   public getTokenMetricsByRun(runId: string): TokenMetric[] {
