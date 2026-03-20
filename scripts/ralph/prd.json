@@ -63,8 +63,8 @@
         "Tests pass"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added DatabaseMigrationStore to migrations.ts using schema_migrations table with bootstrap. Wired MigrationRunner into DiagnosticDB.open(). Updated db.test.ts to remove manual schema setup. Added 7 integration tests in migrations.test.ts. 35 tests pass."
     },
     {
       "id": "US-005",
@@ -79,8 +79,8 @@
         "Tests pass"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added listRuns(hostPath?), getRun(runId), insertRun(run), updateRunStatus(runId,status,finishedAt?) to DiagnosticDB. Queries centralized in queries.ts. Terminal statuses (success/failed) set ended_at. Fixed rowToRun null→undefined coercion. 6 unit tests added. 42 tests pass."
     },
     {
       "id": "US-006",

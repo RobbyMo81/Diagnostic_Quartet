@@ -11,7 +11,10 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
 - Use `npm test` (vitest) and `npx tsc --noEmit` for quality checks
 - better-sqlite3 is a native module — if NODE_MODULE_VERSION mismatch occurs, run `npm rebuild better-sqlite3`
 - Row mappers use `Record<string, unknown>` casts for better-sqlite3 `.all()` results (no generic overload)
+- Row mappers must coerce null → undefined for optional fields: `(row["col"] as T | null) ?? undefined`
 - Tests access internal `db` property via `(db as unknown as { db: Database }).db` for seeding data
+- DiagnosticDB.open() auto-applies migrations via MigrationRunner + DatabaseMigrationStore — no manual schema setup needed in tests
+- Migration tracking uses schema_migrations(version, applied_at); DatabaseMigrationStore bootstraps the table on construction
 
 ---
 
@@ -38,6 +41,31 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
   - `import.meta.url` is used to compute `DUET_ROOT` at module load time — works with ESM (`"type": "module"` in package.json)
   - `:memory:` is a special SQLite path accepted without parent-dir validation (used for tests)
   - `resolveDbPath` is the single source of truth for DB path; always import it instead of reading env directly
+---
+
+## 2026-03-20 - US-004
+- Added `DatabaseMigrationStore` to `src/db/migrations.ts` — bootstraps `schema_migrations` table, implements `MigrationStateStore` with real better-sqlite3 DB
+- Wired `MigrationRunner` into `DiagnosticDB.open()` — migrations apply automatically before any queries
+- Removed manual schema setup from `makeDb()` in `tests/db.test.ts` (now handled by `open()`)
+- Added 7 integration tests to `tests/migrations.test.ts`: store bootstrap, getVersion on empty, setVersion/getVersion roundtrip, apply once, idempotent rerun, DiagnosticDB.open() applies schema, version reaches 1
+- Files changed: `src/db/migrations.ts`, `src/db/DiagnosticDB.ts`, `tests/migrations.test.ts`, `tests/db.test.ts`
+- **Learnings for future iterations:**
+  - `DatabaseMigrationStore` self-bootstraps `schema_migrations` in constructor — safe to call repeatedly (CREATE TABLE IF NOT EXISTS)
+  - `schema_version` table removed from MIGRATIONS statements; `schema_migrations` is now the sole tracking mechanism
+  - `db.test.ts` `makeDb()` no longer needs raw migration loop — `open()` handles it
+
+---
+
+## 2026-03-20 - US-005
+- Added `listRuns(hostPath?)`, `getRun(runId)`, `insertRun(run)`, `updateRunStatus(runId,status,finishedAt?)` to `DiagnosticDB`
+- Added `runsByHost`, `runById`, `insertRun`, `updateRunStatus` queries to `src/db/queries.ts`
+- `updateRunStatus` sets `ended_at` for terminal statuses (success/failed); non-terminal sets null
+- Fixed `rowToRun` to coerce `null → undefined` for `ended_at` using `?? undefined` pattern
+- Added 6 unit tests in `tests/db.test.ts`; total 42 tests pass
+- Files changed: `src/db/queries.ts`, `src/db/DiagnosticDB.ts`, `tests/db.test.ts`
+- **Learnings for future iterations:**
+  - SQLite returns `null` for missing columns — row mappers must use `(val as T | null) ?? undefined` to get `undefined` instead of `null`
+  - Two query variants needed for optional filter: `runs` (all) vs `runsByHost` (filtered) — single parameterized query can't skip a WHERE clause in SQLite
 ---
 
 ## 2026-03-20 - US-003
