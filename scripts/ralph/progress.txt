@@ -68,6 +68,17 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
   - Two query variants needed for optional filter: `runs` (all) vs `runsByHost` (filtered) — single parameterized query can't skip a WHERE clause in SQLite
 ---
 
+## 2026-03-20 - US-006
+- Added `getFindings(runId)` and `getFindingsByLayer(runId, layer)` to DiagnosticDB (read-only, backed by evidence_records)
+- Added `getArtifacts(runId)` and `getArtifactsByType(runId, type)` to DiagnosticDB (read-only, backed by artifacts)
+- Added `evidenceByRunAndLayer` and `artifactsByRunAndType` queries to `src/db/queries.ts`
+- Added 4 unit tests in `tests/db.test.ts`; total 46 tests pass
+- Files changed: `src/db/queries.ts`, `src/db/DiagnosticDB.ts`, `tests/db.test.ts`
+- **Learnings for future iterations:**
+  - `getFindings` / `getArtifacts` are semantic aliases of existing evidence/artifact getters — reuse the same query, just expose a new method name
+  - Filtered variants (by layer, by type) require a separate query with an extra WHERE clause — SQLite can't skip WHERE conditionally
+---
+
 ## 2026-03-20 - US-003
 - Replaced stub DiagnosticDB with real better-sqlite3 adapter
 - Added `close()` method; `isOpen()` now checks `db.open` property from better-sqlite3
