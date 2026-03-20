@@ -145,8 +145,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 9,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Created vite.config.ts with duetApiPlugin that opens DiagnosticDB and exposes REST API endpoints (/api/runs, /api/runs/:id/artifacts, /api/runs/:id/findings, /api/drift, /api/runs/:id/tokens, /api/token-trend, /api/runs/:id/journal). Created src/ui/api.ts with typed fetch wrappers. Updated all 6 panels (RunSelector, QuartetView, TrioView, DriftPanel, TokenDashboard, JournalTimeline) to accept data params and render real content. Updated app.ts to orchestrate async data fetching and pass data to panels. Added vitest.config.ts to fix test discovery. Added 18 jsdom panel tests. 71 tests pass."
     },
     {
       "id": "US-010",

@@ -15,6 +15,9 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
 - Tests access internal `db` property via `(db as unknown as { db: Database }).db` for seeding data
 - DiagnosticDB.open() auto-applies migrations via MigrationRunner + DatabaseMigrationStore — no manual schema setup needed in tests
 - Migration tracking uses schema_migrations(version, applied_at); DatabaseMigrationStore bootstraps the table on construction
+- Vite `root` setting breaks vitest test discovery — always keep a separate `vitest.config.ts` with `include: ["tests/**/*.test.ts"]`
+- UI panels import types from `"../../db/types"` (type-only imports erased at runtime); server plugin provides REST API endpoints so browser panels never touch SQLite directly
+- Panel tests use `// @vitest-environment jsdom` comment in the test file header
 
 ---
 
@@ -108,6 +111,22 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
   - compareRuns is done in application code (not SQL) — SQLite FULL OUTER JOIN simulation would be complex; in-memory Map approach is simpler and testable
   - JSON.stringify([osiLayer, title]) used as composite Map key to avoid separator collision issues
   - getOSIBlockingChain returns a single OSIBlockingEntry | undefined (not an array)
+---
+
+## 2026-03-20 - US-009
+- Created `vite.config.ts` with `duetApiPlugin` — opens DiagnosticDB (via `DIAGNOSTIC_DB_PATH` env), exposes REST API: GET /api/runs?host, /api/runs/:id/artifacts, /api/runs/:id/findings, /api/drift?host, /api/runs/:id/tokens, /api/token-trend?days, /api/runs/:id/journal
+- Created `src/ui/api.ts` — client-side fetch wrappers returning typed arrays; re-exports all relevant types from `src/db/types`
+- Updated all 6 panels to accept data params: RunSelector(runs), QuartetView(runId,artifacts), TrioView(runId,findings), DriftPanel(host,driftHistory), TokenDashboard(runId,ledger,trend), JournalTimeline(runId,entries)
+- Updated `src/ui/app.ts` — async orchestration: loads runs on mount, fetches all panel data in parallel via Promise.all when run is selected, re-fetches drift on host change
+- Created `vitest.config.ts` — explicit test include pattern to fix test discovery when Vite root is set to `src/ui`
+- Added `tests/panels.test.ts` with 18 jsdom tests covering placeholder, empty, and data-driven render states for all 6 panels
+- Files changed: `vite.config.ts` (new), `vitest.config.ts` (new), `src/ui/api.ts` (new), `src/ui/app.ts`, `src/ui/panels/RunSelector.ts`, `src/ui/panels/QuartetView.ts`, `src/ui/panels/TrioView.ts`, `src/ui/panels/DriftPanel.ts`, `src/ui/panels/TokenDashboard.ts`, `src/ui/panels/JournalTimeline.ts`, `tests/panels.test.ts` (new), `package.json`, `package-lock.json`
+- **Learnings for future iterations:**
+  - Vite `root` setting affects vitest's test discovery — create a separate `vitest.config.ts` with explicit `include` to decouple them
+  - `vite.config.ts` server plugins run in Node.js and can statically import better-sqlite3 (esbuild marks node_modules as external); `server.fs.allow: [__dirname]` is needed to serve files outside the Vite root
+  - Panels import types from `"../../db/types"` (relative) — type-only imports are erased at runtime so this is safe for browser code
+  - App.ts uses `void` operator on async calls from sync callbacks (e.g., `void this.loadRuns()`) to avoid unhandled promise warnings
+  - `Promise.all([...])` pattern for parallel panel data fetching minimizes latency on run selection
 ---
 
 ## 2026-03-20 - US-003
