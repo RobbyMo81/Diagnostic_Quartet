@@ -184,3 +184,77 @@ describe("DiagnosticDB queries (with data)", () => {
     expect(results[0]).toMatchObject({ runId: "run-A", message: "scan started", level: "info" });
   });
 });
+
+describe("DiagnosticDB run management", () => {
+  let db: DiagnosticDB;
+  let internal: import("better-sqlite3").Database;
+
+  beforeEach(() => {
+    db = makeDb();
+    internal = (db as unknown as { db: import("better-sqlite3").Database }).db;
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it("listRuns() returns all runs when no host filter", () => {
+    internal
+      .prepare("INSERT INTO runs(id, host, started_at, ended_at, status) VALUES (?,?,?,?,?)")
+      .run("r1", "host-a", "2026-01-01T00:00:00Z", null, "success");
+    internal
+      .prepare("INSERT INTO runs(id, host, started_at, ended_at, status) VALUES (?,?,?,?,?)")
+      .run("r2", "host-b", "2026-01-02T00:00:00Z", null, "running");
+
+    expect(db.listRuns()).toHaveLength(2);
+  });
+
+  it("listRuns(hostPath) filters runs by host", () => {
+    internal
+      .prepare("INSERT INTO runs(id, host, started_at, ended_at, status) VALUES (?,?,?,?,?)")
+      .run("r1", "host-a", "2026-01-01T00:00:00Z", null, "success");
+    internal
+      .prepare("INSERT INTO runs(id, host, started_at, ended_at, status) VALUES (?,?,?,?,?)")
+      .run("r2", "host-b", "2026-01-02T00:00:00Z", null, "running");
+
+    const results = db.listRuns("host-a");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ id: "r1", host: "host-a" });
+  });
+
+  it("getRun(runId) returns the matching run", () => {
+    internal
+      .prepare("INSERT INTO runs(id, host, started_at, ended_at, status) VALUES (?,?,?,?,?)")
+      .run("r1", "host-a", "2026-01-01T00:00:00Z", null, "running");
+
+    const run = db.getRun("r1");
+    expect(run).toBeDefined();
+    expect(run).toMatchObject({ id: "r1", host: "host-a", status: "running" });
+  });
+
+  it("getRun(runId) returns undefined for unknown id", () => {
+    expect(db.getRun("no-such-id")).toBeUndefined();
+  });
+
+  it("insertRun() persists a new run", () => {
+    db.insertRun({ id: "r-new", host: "host-c", startedAt: "2026-01-03T00:00:00Z", status: "running" });
+    const run = db.getRun("r-new");
+    expect(run).toMatchObject({ id: "r-new", host: "host-c", status: "running" });
+  });
+
+  it("updateRunStatus() updates status for non-terminal state", () => {
+    db.insertRun({ id: "r-upd", host: "host-d", startedAt: "2026-01-04T00:00:00Z", status: "running" });
+    db.updateRunStatus("r-upd", "running");
+    const run = db.getRun("r-upd");
+    expect(run?.status).toBe("running");
+    expect(run?.endedAt).toBeUndefined();
+  });
+
+  it("updateRunStatus() sets ended_at for terminal status", () => {
+    db.insertRun({ id: "r-fin", host: "host-e", startedAt: "2026-01-05T00:00:00Z", status: "running" });
+    db.updateRunStatus("r-fin", "success", "2026-01-05T01:00:00Z");
+    const run = db.getRun("r-fin");
+    expect(run?.status).toBe("success");
+    expect(run?.endedAt).toBe("2026-01-05T01:00:00Z");
+  });
+});

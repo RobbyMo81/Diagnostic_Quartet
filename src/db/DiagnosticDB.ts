@@ -6,6 +6,7 @@ import type {
   EvidenceRecord,
   JournalEntry,
   Run,
+  RunStatus,
   TokenMetric
 } from "./types";
 
@@ -46,6 +47,33 @@ export class DiagnosticDB {
     return (stmt.all() as Array<Record<string, unknown>>).map(rowToRun);
   }
 
+  public listRuns(hostPath?: string): Run[] {
+    if (hostPath !== undefined) {
+      const stmt = this.connection().prepare(QUERIES.runsByHost);
+      return (stmt.all(hostPath) as Array<Record<string, unknown>>).map(rowToRun);
+    }
+    const stmt = this.connection().prepare(QUERIES.runs);
+    return (stmt.all() as Array<Record<string, unknown>>).map(rowToRun);
+  }
+
+  public getRun(runId: string): Run | undefined {
+    const stmt = this.connection().prepare(QUERIES.runById);
+    const row = stmt.get(runId) as Record<string, unknown> | undefined;
+    return row ? rowToRun(row) : undefined;
+  }
+
+  public insertRun(run: Run): void {
+    const stmt = this.connection().prepare(QUERIES.insertRun);
+    stmt.run(run.id, run.host, run.startedAt, run.endedAt ?? null, run.status);
+  }
+
+  public updateRunStatus(runId: string, status: RunStatus, finishedAt?: string): void {
+    const TERMINAL_STATUSES: RunStatus[] = ["success", "failed"];
+    const endedAt = TERMINAL_STATUSES.includes(status) ? (finishedAt ?? new Date().toISOString()) : null;
+    const stmt = this.connection().prepare(QUERIES.updateRunStatus);
+    stmt.run(status, endedAt, runId);
+  }
+
   public getEvidenceByRun(runId: string): EvidenceRecord[] {
     const stmt = this.connection().prepare(QUERIES.evidenceByRun);
     return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToEvidence);
@@ -84,7 +112,7 @@ function rowToRun(row: Record<string, unknown>): Run {
     id: row["id"] as string,
     host: row["host"] as string,
     startedAt: row["started_at"] as string,
-    endedAt: row["ended_at"] as string | undefined,
+    endedAt: (row["ended_at"] as string | null) ?? undefined,
     status: row["status"] as Run["status"]
   };
 }
