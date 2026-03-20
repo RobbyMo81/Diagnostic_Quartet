@@ -79,6 +79,12 @@ export class DiagnosticDB {
     stmt.run(status, endedAt, runId);
   }
 
+  public softDeleteRun(runId: string, deletedAt?: string): void {
+    const ts = deletedAt ?? new Date().toISOString();
+    const stmt = this.connection().prepare(QUERIES.softDeleteRun);
+    stmt.run(ts, runId);
+  }
+
   public getEvidenceByRun(runId: string): EvidenceRecord[] {
     const stmt = this.connection().prepare(QUERIES.evidenceByRun);
     return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToEvidence);
@@ -199,7 +205,8 @@ function rowToRun(row: Record<string, unknown>): Run {
     host: row["host"] as string,
     startedAt: row["started_at"] as string,
     endedAt: (row["ended_at"] as string | null) ?? undefined,
-    status: row["status"] as Run["status"]
+    status: row["status"] as Run["status"],
+    deletedAt: (row["deleted_at"] as string | null) ?? undefined
   };
 }
 

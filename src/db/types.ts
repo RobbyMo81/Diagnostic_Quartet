@@ -6,6 +6,7 @@ export interface Run {
   startedAt: string;
   endedAt?: string;
   status: RunStatus;
+  deletedAt?: string;
 }
 
 export interface EvidenceRecord {

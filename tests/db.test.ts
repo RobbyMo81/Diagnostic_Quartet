@@ -341,6 +341,23 @@ describe("DiagnosticDB run management", () => {
     expect(run?.status).toBe("success");
     expect(run?.endedAt).toBe("2026-01-05T01:00:00Z");
   });
+
+  it("softDeleteRun() hides run from listRuns and getRun", () => {
+    db.insertRun({ id: "r-del", host: "host-f", startedAt: "2026-01-06T00:00:00Z", status: "running" });
+    db.softDeleteRun("r-del", "2026-01-06T02:00:00Z");
+    expect(db.getRun("r-del")).toBeUndefined();
+    const runs = db.listRuns();
+    expect(runs.find((r) => r.id === "r-del")).toBeUndefined();
+  });
+
+  it("softDeleteRun() sets deleted_at without removing the row", () => {
+    db.insertRun({ id: "r-soft", host: "host-g", startedAt: "2026-01-07T00:00:00Z", status: "running" });
+    db.softDeleteRun("r-soft", "2026-01-07T03:00:00Z");
+    const internal = (db as unknown as { db: import("better-sqlite3").Database }).db;
+    const row = internal.prepare("SELECT deleted_at FROM runs WHERE id = 'r-soft'").get() as Record<string, unknown> | undefined;
+    expect(row).toBeDefined();
+    expect(row?.["deleted_at"]).toBe("2026-01-07T03:00:00Z");
+  });
 });
 
 describe("DiagnosticDB token ledger and cost queries (US-007)", () => {

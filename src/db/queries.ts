@@ -4,6 +4,7 @@ export const QUERY_KEYS = {
   runById: "runById",
   insertRun: "insertRun",
   updateRunStatus: "updateRunStatus",
+  softDeleteRun: "softDeleteRun",
   evidenceByRun: "evidenceByRun",
   evidenceByRunAndLayer: "evidenceByRunAndLayer",
   artifactsByRun: "artifactsByRun",
@@ -21,13 +22,14 @@ export const QUERY_KEYS = {
 export type QueryKey = (typeof QUERY_KEYS)[keyof typeof QUERY_KEYS];
 
 export const QUERIES: Record<QueryKey, string> = {
-  runs: "SELECT id, host, started_at, ended_at, status FROM runs ORDER BY started_at DESC",
+  runs: "SELECT id, host, started_at, ended_at, status, deleted_at FROM runs WHERE deleted_at IS NULL ORDER BY started_at DESC",
   runsByHost:
-    "SELECT id, host, started_at, ended_at, status FROM runs WHERE host = ? ORDER BY started_at DESC",
-  runById: "SELECT id, host, started_at, ended_at, status FROM runs WHERE id = ?",
+    "SELECT id, host, started_at, ended_at, status, deleted_at FROM runs WHERE host = ? AND deleted_at IS NULL ORDER BY started_at DESC",
+  runById: "SELECT id, host, started_at, ended_at, status, deleted_at FROM runs WHERE id = ? AND deleted_at IS NULL",
   insertRun:
     "INSERT INTO runs(id, host, started_at, ended_at, status) VALUES (?, ?, ?, ?, ?)",
   updateRunStatus: "UPDATE runs SET status = ?, ended_at = ? WHERE id = ?",
+  softDeleteRun: "UPDATE runs SET deleted_at = ? WHERE id = ?",
   evidenceByRun:
     "SELECT id, run_id, osi_layer, title, status, details FROM evidence_records WHERE run_id = ?",
   evidenceByRunAndLayer:

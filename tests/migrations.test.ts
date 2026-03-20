@@ -22,18 +22,39 @@ class FakeStore {
 }
 
 describe("MigrationRunner", () => {
-  it("applies v1 migration", () => {
+  it("applies all pending migrations from version 0", () => {
     const store = new FakeStore();
     const runner = new MigrationRunner();
 
     const applied = runner.applyPending(store);
 
-    expect(applied).toEqual([1]);
-    expect(store.getVersion()).toBe(1);
+    expect(applied).toEqual([1, 2]);
+    expect(store.getVersion()).toBe(2);
     expect(store.executed.length).toBeGreaterThan(0);
   });
 
-  it("is idempotent on re-run", () => {
+  it("applies both v1 and v2 migrations from scratch", () => {
+    const store = new FakeStore();
+    const runner = new MigrationRunner();
+
+    const applied = runner.applyPending(store);
+
+    expect(applied).toEqual([1, 2]);
+    expect(store.getVersion()).toBe(2);
+  });
+
+  it("applies only v2 when v1 is already applied", () => {
+    const store = new FakeStore();
+    store.setVersion(1);
+    const runner = new MigrationRunner();
+
+    const applied = runner.applyPending(store);
+
+    expect(applied).toEqual([2]);
+    expect(store.getVersion()).toBe(2);
+  });
+
+  it("is idempotent on re-run after both migrations applied", () => {
     const store = new FakeStore();
     const runner = new MigrationRunner();
 
@@ -44,7 +65,7 @@ describe("MigrationRunner", () => {
 
     expect(appliedSecond).toEqual([]);
     expect(store.executed.length).toBe(executedCountAfterFirst);
-    expect(store.getVersion()).toBe(1);
+    expect(store.getVersion()).toBe(2);
   });
 });
 
@@ -74,12 +95,12 @@ describe("DatabaseMigrationStore", () => {
     rawDb.close();
   });
 
-  it("applies v1 migration and reaches version 1", () => {
+  it("applies all migrations and reaches version 2", () => {
     const rawDb = new Database(":memory:");
     const store = new DatabaseMigrationStore(rawDb);
     const applied = new MigrationRunner().applyPending(store);
-    expect(applied).toEqual([1]);
-    expect(store.getVersion()).toBe(1);
+    expect(applied).toEqual([1, 2]);
+    expect(store.getVersion()).toBe(2);
     rawDb.close();
   });
 
@@ -89,7 +110,38 @@ describe("DatabaseMigrationStore", () => {
     new MigrationRunner().applyPending(store);
     const appliedSecond = new MigrationRunner().applyPending(store);
     expect(appliedSecond).toEqual([]);
-    expect(store.getVersion()).toBe(1);
+    expect(store.getVersion()).toBe(2);
+    rawDb.close();
+  });
+
+  it("v2 adds deleted_at column to runs table", () => {
+    const rawDb = new Database(":memory:");
+    const store = new DatabaseMigrationStore(rawDb);
+    new MigrationRunner().applyPending(store);
+    const cols = (
+      rawDb.prepare("PRAGMA table_info(runs)").all() as Array<Record<string, unknown>>
+    ).map((r) => r["name"]);
+    expect(cols).toContain("deleted_at");
+    rawDb.close();
+  });
+
+  it("upgrade from v1 to v2 adds deleted_at without data loss", () => {
+    const rawDb = new Database(":memory:");
+    // Apply only v1 manually
+    const store = new DatabaseMigrationStore(rawDb);
+    const v1Store = { getVersion: () => 0, setVersion: (v: number) => store.setVersion(v), execute: (sql: string) => store.execute(sql) };
+    // Apply v1 only via fake store pre-seeded at 0 then stop before v2
+    rawDb.exec("CREATE TABLE IF NOT EXISTS runs(id TEXT PRIMARY KEY, host TEXT NOT NULL, started_at TEXT NOT NULL, ended_at TEXT, status TEXT NOT NULL)");
+    store.setVersion(1);
+    // Insert a row before v2
+    rawDb.exec("INSERT INTO runs(id, host, started_at, status) VALUES ('r1','host1','2026-01-01','running')");
+    // Now apply v2
+    const applied = new MigrationRunner().applyPending(store);
+    expect(applied).toEqual([2]);
+    // Row still present
+    const row = rawDb.prepare("SELECT * FROM runs WHERE id = 'r1'").get() as Record<string, unknown>;
+    expect(row["id"]).toBe("r1");
+    expect(row["deleted_at"]).toBeNull();
     rawDb.close();
   });
 });
@@ -107,14 +159,14 @@ describe("DiagnosticDB migration on open", () => {
     db.close();
   });
 
-  it("is idempotent when open() is called on a fresh DB only once", () => {
+  it("reaches version 2 after open() on a fresh DB", () => {
     const db = new DiagnosticDB({ path: ":memory:" });
     db.open();
     const internal = (db as unknown as { db: Database.Database }).db;
     const version = (
       internal.prepare("SELECT MAX(version) AS v FROM schema_migrations").get() as Record<string, unknown>
     )["v"] as number;
-    expect(version).toBe(1);
+    expect(version).toBe(2);
     db.close();
   });
 });
