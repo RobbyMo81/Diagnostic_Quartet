@@ -128,8 +128,8 @@
         "Tests pass"
       ],
       "priority": 8,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added getDriftHistory(hostPath) joining drift_history with runs filtered by host, excluding dimension='artifact'. Added compareRuns(runIdA,runIdB) using in-memory evidence comparison with statuses unchanged|added|removed|changed. Added getOSIBlockingChain(runId) returning lowest osi_layer entry with error or warn status. Added RunComparisonEntry, OSIBlockingEntry, ComparisonStatus types. Added driftHistoryByHost and osiBlockingChain queries. Updated existing getDriftHistory test to use hostPath semantics. 3 unit tests added. 53 tests pass."
     },
     {
       "id": "US-009",

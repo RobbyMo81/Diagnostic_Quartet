@@ -94,6 +94,22 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
   - `rowToTokenMetric` already used `as number | undefined` but needed fixing to `?? undefined` for null coercion — fixed in this story
 ---
 
+## 2026-03-20 - US-008
+- Added `getDriftHistory(hostPath)` — JOINs drift_history with runs WHERE host = ?, excludes dimension = 'artifact' (append-only), replaced old runId-based query
+- Added `compareRuns(runIdA, runIdB)` — compares evidence_records between two runs in-memory, returns RunComparisonEntry[] with comparison: unchanged|added|removed|changed
+- Added `getOSIBlockingChain(runId)` — returns the lowest OSI layer entry with status error or warn (ORDER BY osi_layer ASC LIMIT 1)
+- Added `RunComparisonEntry`, `OSIBlockingEntry`, `ComparisonStatus` types to types.ts
+- Added `driftHistoryByHost` and `osiBlockingChain` queries to queries.ts
+- Updated existing getDriftHistory test to seed a run and use hostPath semantics
+- 3 unit tests added; total 53 tests pass
+- Files changed: `src/db/types.ts`, `src/db/queries.ts`, `src/db/DiagnosticDB.ts`, `tests/db.test.ts`
+- **Learnings for future iterations:**
+  - getDriftHistory(hostPath) requires JOIN with runs table — existing query used compared_run_id directly, new one joins on r.host = ?
+  - compareRuns is done in application code (not SQL) — SQLite FULL OUTER JOIN simulation would be complex; in-memory Map approach is simpler and testable
+  - JSON.stringify([osiLayer, title]) used as composite Map key to avoid separator collision issues
+  - getOSIBlockingChain returns a single OSIBlockingEntry | undefined (not an array)
+---
+
 ## 2026-03-20 - US-003
 - Replaced stub DiagnosticDB with real better-sqlite3 adapter
 - Added `close()` method; `isOpen()` now checks `db.open` property from better-sqlite3
