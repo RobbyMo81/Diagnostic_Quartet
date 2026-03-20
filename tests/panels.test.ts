@@ -33,8 +33,9 @@ describe("RunSelector", () => {
     const el = selector.render(runs);
     const buttons = el.querySelectorAll("button");
     expect(buttons).toHaveLength(2);
-    expect(buttons[0].textContent).toContain("r1");
-    expect(buttons[1].textContent).toContain("r2");
+    // sorted descending by startedAt: r2 (2026-01-02) before r1 (2026-01-01)
+    expect(buttons[0].textContent).toContain("r2");
+    expect(buttons[1].textContent).toContain("r1");
   });
 
   it("calls onSelect with the run id when a button is clicked", () => {
@@ -46,6 +47,95 @@ describe("RunSelector", () => {
     const el = selector.render(runs);
     (el.querySelector("button") as HTMLButtonElement).click();
     expect(selected).toEqual(["run-abc"]);
+  });
+
+  it("renders filter controls (host, dateFrom, dateTo, status)", () => {
+    const selector = new RunSelector(() => {});
+    const runs: Run[] = [
+      { id: "r1", host: "/host/a", startedAt: "2026-01-01T00:00:00Z", status: "success" }
+    ];
+    const el = selector.render(runs);
+    expect(el.querySelector('input[type="text"]')).toBeTruthy();
+    expect(el.querySelectorAll('input[type="date"]')).toHaveLength(2);
+    expect(el.querySelector("select")).toBeTruthy();
+  });
+
+  it("filters by host substring", () => {
+    const selector = new RunSelector(() => {});
+    const runs: Run[] = [
+      { id: "r1", host: "/host/alpha", startedAt: "2026-01-02T00:00:00Z", status: "success" },
+      { id: "r2", host: "/host/beta", startedAt: "2026-01-01T00:00:00Z", status: "success" }
+    ];
+    const el = selector.render(runs);
+    const hostInput = el.querySelector('input[type="text"]') as HTMLInputElement;
+    hostInput.value = "alpha";
+    hostInput.dispatchEvent(new Event("change"));
+    const el2 = selector.render(runs);
+    const buttons = el2.querySelectorAll("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].textContent).toContain("r1");
+  });
+
+  it("filters by status", () => {
+    const selector = new RunSelector(() => {});
+    const runs: Run[] = [
+      { id: "r1", host: "/h", startedAt: "2026-01-02T00:00:00Z", status: "success" },
+      { id: "r2", host: "/h", startedAt: "2026-01-01T00:00:00Z", status: "failed" }
+    ];
+    const el = selector.render(runs);
+    const select = el.querySelector("select") as HTMLSelectElement;
+    select.value = "failed";
+    select.dispatchEvent(new Event("change"));
+    const el2 = selector.render(runs);
+    const buttons = el2.querySelectorAll("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].textContent).toContain("r2");
+  });
+
+  it("filters by date range", () => {
+    const selector = new RunSelector(() => {});
+    const runs: Run[] = [
+      { id: "r1", host: "/h", startedAt: "2026-01-01T00:00:00Z", status: "success" },
+      { id: "r2", host: "/h", startedAt: "2026-01-15T00:00:00Z", status: "success" },
+      { id: "r3", host: "/h", startedAt: "2026-01-31T00:00:00Z", status: "success" }
+    ];
+    const el = selector.render(runs);
+    const dateInputs = el.querySelectorAll('input[type="date"]') as NodeListOf<HTMLInputElement>;
+    dateInputs[0].value = "2026-01-10";
+    dateInputs[0].dispatchEvent(new Event("change"));
+    dateInputs[1].value = "2026-01-20";
+    dateInputs[1].dispatchEvent(new Event("change"));
+    const el2 = selector.render(runs);
+    const buttons = el2.querySelectorAll("button");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].textContent).toContain("r2");
+  });
+
+  it("shows 'No runs match' when filters exclude all runs", () => {
+    const selector = new RunSelector(() => {});
+    const runs: Run[] = [
+      { id: "r1", host: "/host/a", startedAt: "2026-01-01T00:00:00Z", status: "success" }
+    ];
+    const el = selector.render(runs);
+    const select = el.querySelector("select") as HTMLSelectElement;
+    select.value = "running";
+    select.dispatchEvent(new Event("change"));
+    const el2 = selector.render(runs);
+    expect(el2.querySelector("p")?.textContent).toMatch(/No runs match/);
+  });
+
+  it("sorts filtered runs by startedAt descending", () => {
+    const selector = new RunSelector(() => {});
+    const runs: Run[] = [
+      { id: "r1", host: "/h", startedAt: "2026-01-01T00:00:00Z", status: "success" },
+      { id: "r3", host: "/h", startedAt: "2026-01-03T00:00:00Z", status: "success" },
+      { id: "r2", host: "/h", startedAt: "2026-01-02T00:00:00Z", status: "success" }
+    ];
+    const el = selector.render(runs);
+    const buttons = el.querySelectorAll("button");
+    expect(buttons[0].textContent).toContain("r3");
+    expect(buttons[1].textContent).toContain("r2");
+    expect(buttons[2].textContent).toContain("r1");
   });
 });
 

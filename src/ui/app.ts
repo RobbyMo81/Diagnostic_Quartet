@@ -37,9 +37,14 @@ class App {
   private tokenTrend: TokenTrendEntry[] | null = null;
   private journalEntries: JournalEntry[] | null = null;
 
-  private readonly runSelector = new RunSelector((runId) => {
-    void this.onRunSelected(runId);
-  });
+  private readonly runSelector = new RunSelector(
+    (runId) => {
+      void this.onRunSelected(runId);
+    },
+    () => {
+      this.render();
+    }
+  );
 
   private readonly agentContextWindow = new AgentContextWindow();
   private readonly agentChatPanel = new AgentChatPanel();
