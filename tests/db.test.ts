@@ -186,6 +186,21 @@ describe("DiagnosticDB queries (with data)", () => {
     expect(results).toHaveLength(1);
     expect(results[0]).toMatchObject({ runId: "run-A", message: "scan started", level: "info" });
   });
+
+  it("getJournalEntries() returns entries in chronological order (timestamp ASC)", () => {
+    const insert = internal.prepare(
+      "INSERT INTO journal_entries(run_id, timestamp, message, level) VALUES (?,?,?,?)"
+    );
+    insert.run("run-A", "2026-01-01T01:02:00Z", "third", "warn");
+    insert.run("run-A", "2026-01-01T01:00:00Z", "first", "info");
+    insert.run("run-A", "2026-01-01T01:01:00Z", "second", "error");
+
+    const results = db.getJournalEntries("run-A");
+    expect(results).toHaveLength(3);
+    expect(results[0].message).toBe("first");
+    expect(results[1].message).toBe("second");
+    expect(results[2].message).toBe("third");
+  });
 });
 
 describe("DiagnosticDB findings and artifacts (US-006)", () => {

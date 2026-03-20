@@ -274,4 +274,40 @@ describe("JournalTimeline", () => {
     const badge = el.querySelector("span");
     expect(badge?.textContent).toBe("INFO");
   });
+
+  it("renders entries in the order provided (chronological from DB)", () => {
+    const entries: JournalEntry[] = [
+      { runId: "r1", timestamp: "2026-01-01T00:00:00Z", message: "first", level: "info" },
+      { runId: "r1", timestamp: "2026-01-01T00:01:00Z", message: "second", level: "warn" },
+      { runId: "r1", timestamp: "2026-01-01T00:02:00Z", message: "third", level: "error" }
+    ];
+    const el = timeline.render("r1", entries);
+    const items = el.querySelectorAll("li");
+    expect(items[0].textContent).toContain("first");
+    expect(items[1].textContent).toContain("second");
+    expect(items[2].textContent).toContain("third");
+  });
+
+  it("renders a readable timestamp using <time> element", () => {
+    const entries: JournalEntry[] = [
+      { runId: "r1", timestamp: "2026-01-01T00:00:00Z", message: "msg", level: "info" }
+    ];
+    const el = timeline.render("r1", entries);
+    const timeEl = el.querySelector("time");
+    expect(timeEl).toBeTruthy();
+    expect(timeEl?.dateTime).toBe("2026-01-01T00:00:00Z");
+  });
+
+  it("handles long entries without breaking layout (scrollable container)", () => {
+    const entries: JournalEntry[] = Array.from({ length: 50 }, (_, i) => ({
+      runId: "r1",
+      timestamp: `2026-01-01T00:${String(i).padStart(2, "0")}:00Z`,
+      message: "x".repeat(200),
+      level: "info" as const
+    }));
+    const el = timeline.render("r1", entries);
+    const list = el.querySelector("ol");
+    expect(list).toBeTruthy();
+    expect(list?.style.overflowY).toBe("auto");
+  });
 });

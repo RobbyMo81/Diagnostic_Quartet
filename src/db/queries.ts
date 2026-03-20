@@ -75,5 +75,5 @@ export const QUERIES: Record<QueryKey, string> = {
     "GROUP BY run_id, model"
   ].join(" "),
   journalByRun:
-    "SELECT run_id, timestamp, message, level FROM journal_entries WHERE run_id = ? ORDER BY timestamp DESC"
+    "SELECT run_id, timestamp, message, level FROM journal_entries WHERE run_id = ? ORDER BY timestamp ASC"
 };
