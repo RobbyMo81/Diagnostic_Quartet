@@ -1,0 +1,38 @@
+# Ralph Progress Log
+Started: Fri Mar 20 01:04:31 PM PDT 2026
+---
+
+## Codebase Patterns
+- All implementation lives in Diagnostic_Duet/ only — never modify Quartet, Trio, or Database_Files
+- DB path must be runtime-configurable (default → DUET_DB_PATH env → --db CLI flag), never hardcoded
+- better-sqlite3 is synchronous — no async wrappers or Promise-based query methods
+- Prepared statements are centralized in src/db/queries.ts; types in src/db/types.ts
+- One test per DB query method (tests/db.test.ts); migration tests in tests/migrations.test.ts
+- Use `npm test` (vitest) and `npx tsc --noEmit` for quality checks
+
+---
+
+## 2026-03-20 - US-001
+- Documented the Duet ownership boundary in README.md and AGENTS.md
+- README: added "Ownership Boundary" section explaining no writes to Quartet/Trio/Database_Files, read-only access to findings/artifacts/token_ledger, and DB path resolution priority
+- AGENTS.md: added "Ownership Boundary" section at the top with explicit never-modify rules
+- Files changed: README.md, AGENTS.md
+- **Learnings for future iterations:**
+  - The project already had seed scaffolding (DiagnosticDB stub, migrations, queries, types, tests) — all passing
+  - Typecheck uses `npx tsc --noEmit`; tests use `npm test` (vitest run)
+  - The seed DiagnosticDB is a stub returning empty arrays — future stories need to wire in real better-sqlite3 calls
+  - The seed migrations.ts defines its own local schema, but the PRD/platform docs require aligning to the real `schema_migrations` table from Database_Files/diagnostic_family_schema.sql
+---
+
+## 2026-03-20 - US-002
+- Created `src/db/config.ts` with `resolveDbPath(cliFlag?)` and exported `DEFAULT_DB_PATH`
+- Priority chain: CLI `--db` flag > `DUET_DB_PATH` env > `DEFAULT_DB_PATH` (`../Database_Files/diagnostic_family.db` relative to Duet root)
+- Invalid path (non-existent parent dir) throws clear actionable error mentioning DUET_DB_PATH and --db options
+- Updated `src/index.ts` to parse `--db` flag using a small `parseArgs` helper; removed old positional `open <db-path>` requirement
+- Added `tests/config.test.ts` with 9 tests covering all priority levels and error case
+- Files changed: `src/db/config.ts` (new), `src/index.ts`, `tests/config.test.ts` (new)
+- **Learnings for future iterations:**
+  - `import.meta.url` is used to compute `DUET_ROOT` at module load time — works with ESM (`"type": "module"` in package.json)
+  - `:memory:` is a special SQLite path accepted without parent-dir validation (used for tests)
+  - `resolveDbPath` is the single source of truth for DB path; always import it instead of reading env directly
+---

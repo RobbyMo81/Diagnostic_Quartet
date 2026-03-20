@@ -1,0 +1,199 @@
+{
+  "project": "Diagnostic Family Platform - Diagnostic Duet",
+  "branchName": "ralph/diagnostic-duet-platform-foundation",
+  "description": "Implement the missing Diagnostic_Duet coordination layer over the shared diagnostic_family.db with strict boundaries, synchronous better-sqlite3 access, migration safety, and operator UI panels for runs, evidence, artifacts, drift, token analytics, and journal timeline.",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Enforce Duet ownership boundary",
+      "description": "As a maintainer, I want all Duet logic constrained to Diagnostic_Duet so platform responsibilities stay isolated from Quartet, Trio, and Database_Files.",
+      "acceptanceCriteria": [
+        "All new/changed implementation files for this feature are under Diagnostic_Duet only",
+        "No runtime code in Diagnostic_Duet writes to Diagnostic_Quartet, Diagnostic_Trio, or Database_Files directories",
+        "README or AGENTS guidance in Diagnostic_Duet documents this ownership boundary",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Documented ownership boundary in README.md and AGENTS.md. No runtime writes outside Diagnostic_Duet."
+    },
+    {
+      "id": "US-002",
+      "title": "Implement runtime DB path resolution",
+      "description": "As an operator, I want DB path configuration via defaults, environment, and CLI flags so Duet can attach to the correct SQLite substrate without hardcoded paths.",
+      "acceptanceCriteria": [
+        "DiagnosticDB defaults to ../Database_Files/diagnostic_family.db relative to Diagnostic_Duet root",
+        "DUET_DB_PATH environment variable overrides the default when set",
+        "CLI --db flag overrides both default and environment path",
+        "Invalid DB path returns a clear actionable error message",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Created src/db/config.ts with resolveDbPath(cliFlag?). Priority: CLI --db > DUET_DB_PATH env > DEFAULT_DB_PATH. Invalid parent dir throws actionable error. Updated src/index.ts to parse --db flag. 9 tests in tests/config.test.ts."
+    },
+    {
+      "id": "US-003",
+      "title": "Build synchronous DiagnosticDB lifecycle",
+      "description": "As a maintainer, I want a synchronous better-sqlite3 adapter so Duet aligns with platform constraints and avoids async wrappers.",
+      "acceptanceCriteria": [
+        "DiagnosticDB open and close lifecycle is implemented with better-sqlite3",
+        "No async wrappers or Promise-based query methods are introduced",
+        "Adapter guards query execution when DB is not open",
+        "TypeScript types cover all public method signatures",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-004",
+      "title": "Implement migration version checks on open",
+      "description": "As a maintainer, I want migration checks during open so schema compatibility is enforced across Quartet, Trio, and Duet runtimes.",
+      "acceptanceCriteria": [
+        "On every open, migration runner checks MAX(version) from schema_migrations",
+        "Pending migrations are applied in ascending version order before queries run",
+        "Migration application is idempotent when open is called repeatedly",
+        "Migration tests verify apply once and no-op on rerun",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-005",
+      "title": "Implement required run management queries",
+      "description": "As an operator, I want run listing and run status updates so I can manage diagnostic run lifecycle from Duet.",
+      "acceptanceCriteria": [
+        "Implement listRuns(hostPath?), getRun(runId), insertRun(run), and updateRunStatus(runId,status,finishedAt?)",
+        "Query methods use prepared statements centralized in src/db/queries.ts",
+        "Run status transitions are append-only updates with finished_at set for terminal states",
+        "One unit test exists per run management method",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-006",
+      "title": "Implement read-only findings and artifacts retrieval",
+      "description": "As an engineer, I want Duet to retrieve findings and artifacts without mutating Trio and Quartet owned entities.",
+      "acceptanceCriteria": [
+        "Implement getFindings(runId) and getFindingsByLayer(runId,layer)",
+        "Implement getArtifacts(runId) and getArtifactsByType(runId,type)",
+        "Methods are read-only and do not perform INSERT/UPDATE/DELETE against findings or quartet_artifacts",
+        "Returned records map to explicit TypeScript interfaces in src/db/types.ts",
+        "One unit test exists per retrieval method",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-007",
+      "title": "Implement token ledger and cost queries",
+      "description": "As an engineer, I want token and cost aggregation methods so burn rate and model usage can be analyzed per run and over time.",
+      "acceptanceCriteria": [
+        "Implement getTokenLedger(runId), getTokenTrend(days), and getCostByRun(runId)",
+        "Cost aggregation excludes NULL cost_usd rows from totals rather than treating them as zero",
+        "Model/source grouping aligns with token_ledger schema",
+        "One unit test exists per token/cost query method",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-008",
+      "title": "Implement cross-run drift and comparison methods",
+      "description": "As an operator, I want drift and run comparison methods so I can identify regressions and artifact changes across runs.",
+      "acceptanceCriteria": [
+        "Implement getDriftHistory(hostPath) excluding append-only artifacts from diffs",
+        "Implement compareRuns(runIdA,runIdB) with statuses unchanged|added|removed|changed",
+        "Implement getOSIBlockingChain(runId) returning the lowest blocked or failed layer",
+        "One unit test exists per cross-run query method",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-009",
+      "title": "Wire six operator panels to DB adapter",
+      "description": "As an operator, I want panel views backed by real query data so Duet becomes a usable surface instead of placeholders.",
+      "acceptanceCriteria": [
+        "RunSelector, QuartetView, TrioView, DriftPanel, TokenDashboard, and JournalTimeline render DB-backed data",
+        "Selecting a run in RunSelector updates all dependent panels",
+        "Panel modules remain composable and independent from each other",
+        "UI panel code does not embed raw SQLite access and only uses DiagnosticDB abstraction",
+        "Typecheck passes",
+        "Tests pass",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-010",
+      "title": "Add run filters for host date and status",
+      "description": "As an operator, I want to filter run lists by host, date range, and status so I can investigate specific incidents faster.",
+      "acceptanceCriteria": [
+        "Run selector supports host filter, date bounds, and status filter",
+        "Filter changes refresh list deterministically with stable sort by started_at descending",
+        "Empty-state messaging is shown when no runs match current filters",
+        "Typecheck passes",
+        "Tests pass",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-011",
+      "title": "Implement journal timeline feed",
+      "description": "As an incident responder, I want timestamped journal entries in chronological order so I can reconstruct diagnostic flow.",
+      "acceptanceCriteria": [
+        "JournalTimeline renders entries from the selected run ordered by timestamp",
+        "Entry metadata includes level and timestamp in a readable format",
+        "Timeline handles empty and long-entry states without breaking layout",
+        "Typecheck passes",
+        "Tests pass",
+        "Verify in browser using dev-browser skill"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": ""
+    },
+    {
+      "id": "US-012",
+      "title": "Prepare v2 soft-delete migration",
+      "description": "As a maintainer, I want a v2 soft-delete migration path so production workflows avoid destructive run deletion.",
+      "acceptanceCriteria": [
+        "Add migration for runs.deleted_at and related query filters",
+        "No production query path requires DELETE FROM runs",
+        "Migration tests verify upgrade from v1 to v2 and idempotent rerun behavior",
+        "Typecheck passes",
+        "Tests pass"
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": ""
+    }
+  ]
+}
