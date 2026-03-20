@@ -161,8 +161,8 @@
         "Verify in browser using dev-browser skill"
       ],
       "priority": 10,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added host, dateFrom, dateTo, status filter controls inside RunSelector. Filters applied client-side to passed runs array. Results sorted by startedAt descending. Empty state shows 'No runs match current filters' when filters exclude all runs. onFilterChange callback triggers App re-render. 6 new tests added. 77 tests pass."
     },
     {
       "id": "US-011",

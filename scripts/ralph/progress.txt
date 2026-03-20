@@ -129,6 +129,24 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
   - `Promise.all([...])` pattern for parallel panel data fetching minimizes latency on run selection
 ---
 
+## 2026-03-20 - US-010
+- Added host, dateFrom, dateTo, and status filter controls inside `RunSelector` panel
+- Filters applied client-side on the passed `runs[]` array — no API changes needed
+- Filtered results sorted by `startedAt` descending (ISO string comparison)
+- Empty state shows "No runs match the current filters." when all runs are filtered out
+- `RunSelector` constructor now accepts optional `onFilterChange?: () => void` callback — `App` passes `() => this.render()` to trigger re-render when filters change
+- Filter state persists on the `RunSelector` instance between renders
+- Updated existing "renders a button per run" test to expect descending sort order
+- Added 6 new filter tests to `tests/panels.test.ts`; total 77 tests pass
+- Files changed: `src/ui/panels/RunSelector.ts`, `src/ui/app.ts`, `tests/panels.test.ts`
+- **Learnings for future iterations:**
+  - RunSelector filter state lives on the instance — filter inputs update `this.filters.*` and call `onFilterChange?.()` to notify App
+  - Date comparison uses ISO prefix slice: `r.startedAt.slice(0, 10)` gives "YYYY-MM-DD" for direct comparison with `input[type="date"]` values
+  - Adding a callback to `RunSelector` constructor is backward-compatible (optional param); existing tests pass `() => {}` implicitly
+  - Existing tests that asserted button[0] order broke when sort was added — update order assertions when rendering behavior changes
+
+---
+
 ## 2026-03-20 - US-003
 - Replaced stub DiagnosticDB with real better-sqlite3 adapter
 - Added `close()` method; `isOpen()` now checks `db.open` property from better-sqlite3
