@@ -147,6 +147,18 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
 
 ---
 
+## 2026-03-20 - US-011
+- Fixed `journalByRun` query from `ORDER BY timestamp DESC` to `ORDER BY timestamp ASC` for proper chronological timeline order
+- Added `getJournalEntries() returns entries in chronological order (timestamp ASC)` test to `tests/db.test.ts`
+- Added 4 new panel tests to `tests/panels.test.ts`: entry order matches chronological input, `<time>` element has correct `dateTime` attribute, scrollable container for long feeds (`overflowY: auto`), level badge rendering
+- No browser tools available — manual browser verification needed
+- Files changed: `src/db/queries.ts`, `tests/db.test.ts`, `tests/panels.test.ts`
+- **Learnings for future iterations:**
+  - `journalByRun` uses `ORDER BY timestamp ASC` — timeline feeds should be chronological (oldest→newest) to reconstruct flow
+  - Panel rendering order depends on DB/API sort order — the panel itself renders in the order entries are passed, so query ordering is the source of truth
+  - `<time dateTime>` attribute should contain the raw ISO timestamp; `textContent` shows human-readable form via `toLocaleString()`
+---
+
 ## 2026-03-20 - US-003
 - Replaced stub DiagnosticDB with real better-sqlite3 adapter
 - Added `close()` method; `isOpen()` now checks `db.open` property from better-sqlite3
