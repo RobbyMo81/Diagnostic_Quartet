@@ -10,6 +10,9 @@ export const QUERY_KEYS = {
   artifactsByRunAndType: "artifactsByRunAndType",
   driftHistory: "driftHistory",
   tokenMetricsByRun: "tokenMetricsByRun",
+  tokenLedgerByRun: "tokenLedgerByRun",
+  tokenTrendDays: "tokenTrendDays",
+  costByRun: "costByRun",
   journalByRun: "journalByRun"
 } as const;
 
@@ -35,6 +38,28 @@ export const QUERIES: Record<QueryKey, string> = {
     "SELECT baseline_run_id, compared_run_id, dimension, summary, changed FROM drift_history WHERE compared_run_id = ?",
   tokenMetricsByRun:
     "SELECT run_id, model, prompt_tokens, completion_tokens, total_tokens, cost_usd FROM token_metrics WHERE run_id = ?",
+  tokenLedgerByRun:
+    "SELECT run_id, model, prompt_tokens, completion_tokens, total_tokens, cost_usd FROM token_metrics WHERE run_id = ?",
+  tokenTrendDays: [
+    "SELECT date(r.started_at) AS day, t.model,",
+    "  SUM(t.total_tokens) AS total_tokens,",
+    "  SUM(CASE WHEN t.cost_usd IS NOT NULL THEN t.cost_usd ELSE 0 END) AS total_cost_usd",
+    "FROM token_metrics t",
+    "JOIN runs r ON t.run_id = r.id",
+    "WHERE r.started_at >= date('now', '-' || CAST(? AS TEXT) || ' days')",
+    "GROUP BY day, t.model",
+    "ORDER BY day DESC"
+  ].join(" "),
+  costByRun: [
+    "SELECT run_id, model,",
+    "  SUM(prompt_tokens) AS prompt_tokens,",
+    "  SUM(completion_tokens) AS completion_tokens,",
+    "  SUM(total_tokens) AS total_tokens,",
+    "  SUM(cost_usd) AS total_cost_usd",
+    "FROM token_metrics",
+    "WHERE run_id = ? AND cost_usd IS NOT NULL",
+    "GROUP BY run_id, model"
+  ].join(" "),
   journalByRun:
     "SELECT run_id, timestamp, message, level FROM journal_entries WHERE run_id = ? ORDER BY timestamp DESC"
 };

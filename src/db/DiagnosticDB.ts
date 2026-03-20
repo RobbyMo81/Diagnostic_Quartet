@@ -2,12 +2,14 @@ import Database from "better-sqlite3";
 
 import type {
   ArtifactRecord,
+  CostByRunEntry,
   DriftRecord,
   EvidenceRecord,
   JournalEntry,
   Run,
   RunStatus,
-  TokenMetric
+  TokenMetric,
+  TokenTrendEntry
 } from "./types";
 
 import { QUERIES } from "./queries";
@@ -114,6 +116,21 @@ export class DiagnosticDB {
     return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToTokenMetric);
   }
 
+  public getTokenLedger(runId: string): TokenMetric[] {
+    const stmt = this.connection().prepare(QUERIES.tokenLedgerByRun);
+    return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToTokenMetric);
+  }
+
+  public getTokenTrend(days: number): TokenTrendEntry[] {
+    const stmt = this.connection().prepare(QUERIES.tokenTrendDays);
+    return (stmt.all(days) as Array<Record<string, unknown>>).map(rowToTokenTrendEntry);
+  }
+
+  public getCostByRun(runId: string): CostByRunEntry[] {
+    const stmt = this.connection().prepare(QUERIES.costByRun);
+    return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToCostByRunEntry);
+  }
+
   public getJournalEntries(runId: string): JournalEntry[] {
     const stmt = this.connection().prepare(QUERIES.journalByRun);
     return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToJournalEntry);
@@ -176,7 +193,27 @@ function rowToTokenMetric(row: Record<string, unknown>): TokenMetric {
     promptTokens: row["prompt_tokens"] as number,
     completionTokens: row["completion_tokens"] as number,
     totalTokens: row["total_tokens"] as number,
-    costUsd: row["cost_usd"] as number | undefined
+    costUsd: (row["cost_usd"] as number | null) ?? undefined
+  };
+}
+
+function rowToTokenTrendEntry(row: Record<string, unknown>): TokenTrendEntry {
+  return {
+    day: row["day"] as string,
+    model: row["model"] as string,
+    totalTokens: row["total_tokens"] as number,
+    totalCostUsd: row["total_cost_usd"] as number
+  };
+}
+
+function rowToCostByRunEntry(row: Record<string, unknown>): CostByRunEntry {
+  return {
+    runId: row["run_id"] as string,
+    model: row["model"] as string,
+    promptTokens: row["prompt_tokens"] as number,
+    completionTokens: row["completion_tokens"] as number,
+    totalTokens: row["total_tokens"] as number,
+    totalCostUsd: row["total_cost_usd"] as number
   };
 }
 

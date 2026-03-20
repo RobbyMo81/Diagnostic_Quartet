@@ -324,3 +324,83 @@ describe("DiagnosticDB run management", () => {
     expect(run?.endedAt).toBe("2026-01-05T01:00:00Z");
   });
 });
+
+describe("DiagnosticDB token ledger and cost queries (US-007)", () => {
+  let db: DiagnosticDB;
+  let internal: import("better-sqlite3").Database;
+
+  beforeEach(() => {
+    db = makeDb();
+    internal = (db as unknown as { db: import("better-sqlite3").Database }).db;
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it("getTokenLedger(runId) returns all token metrics for a run", () => {
+    internal
+      .prepare(
+        "INSERT INTO token_metrics(run_id, model, prompt_tokens, completion_tokens, total_tokens, cost_usd) VALUES (?,?,?,?,?,?)"
+      )
+      .run("run-A", "gpt-4", 100, 50, 150, 0.003);
+    internal
+      .prepare(
+        "INSERT INTO token_metrics(run_id, model, prompt_tokens, completion_tokens, total_tokens, cost_usd) VALUES (?,?,?,?,?,?)"
+      )
+      .run("run-B", "gpt-4", 200, 100, 300, 0.006);
+
+    const results = db.getTokenLedger("run-A");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ runId: "run-A", model: "gpt-4", totalTokens: 150, costUsd: 0.003 });
+  });
+
+  it("getTokenLedger(runId) coerces null cost_usd to undefined", () => {
+    internal
+      .prepare(
+        "INSERT INTO token_metrics(run_id, model, prompt_tokens, completion_tokens, total_tokens, cost_usd) VALUES (?,?,?,?,?,?)"
+      )
+      .run("run-C", "claude-3", 80, 40, 120, null);
+
+    const results = db.getTokenLedger("run-C");
+    expect(results).toHaveLength(1);
+    expect(results[0].costUsd).toBeUndefined();
+  });
+
+  it("getCostByRun(runId) aggregates cost excluding NULL cost_usd rows", () => {
+    internal
+      .prepare(
+        "INSERT INTO token_metrics(run_id, model, prompt_tokens, completion_tokens, total_tokens, cost_usd) VALUES (?,?,?,?,?,?)"
+      )
+      .run("run-A", "gpt-4", 100, 50, 150, 0.003);
+    // NULL cost_usd row — should be excluded from totals
+    internal
+      .prepare(
+        "INSERT INTO token_metrics(run_id, model, prompt_tokens, completion_tokens, total_tokens, cost_usd) VALUES (?,?,?,?,?,?)"
+      )
+      .run("run-A", "gpt-4", 200, 100, 300, null);
+
+    const results = db.getCostByRun("run-A");
+    // Only the non-NULL row is counted
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ runId: "run-A", model: "gpt-4", totalCostUsd: 0.003, totalTokens: 150 });
+  });
+
+  it("getTokenTrend(days) aggregates token metrics by day and model", () => {
+    // Insert a run with a recent started_at
+    internal
+      .prepare("INSERT INTO runs(id, host, started_at, ended_at, status) VALUES (?,?,?,?,?)")
+      .run("trend-run", "host-a", new Date().toISOString(), null, "success");
+    internal
+      .prepare(
+        "INSERT INTO token_metrics(run_id, model, prompt_tokens, completion_tokens, total_tokens, cost_usd) VALUES (?,?,?,?,?,?)"
+      )
+      .run("trend-run", "gpt-4", 100, 50, 150, 0.003);
+
+    const results = db.getTokenTrend(7);
+    expect(results.length).toBeGreaterThanOrEqual(1);
+    const entry = results.find((r) => r.model === "gpt-4");
+    expect(entry).toBeDefined();
+    expect(entry?.totalTokens).toBeGreaterThanOrEqual(150);
+  });
+});
