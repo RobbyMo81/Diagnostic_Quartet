@@ -112,8 +112,8 @@
         "Tests pass"
       ],
       "priority": 7,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added getTokenLedger(runId), getTokenTrend(days), getCostByRun(runId) to DiagnosticDB. Added TokenTrendEntry and CostByRunEntry types to types.ts. Added tokenLedgerByRun, tokenTrendDays, costByRun queries to queries.ts. getCostByRun uses WHERE cost_usd IS NOT NULL to explicitly exclude NULL rows. getTokenTrend joins token_metrics with runs and filters by date range. 4 unit tests added. 50 tests pass."
     },
     {
       "id": "US-008",

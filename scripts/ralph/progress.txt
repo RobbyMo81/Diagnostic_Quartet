@@ -79,6 +79,21 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
   - Filtered variants (by layer, by type) require a separate query with an extra WHERE clause — SQLite can't skip WHERE conditionally
 ---
 
+## 2026-03-20 - US-007
+- Added `getTokenLedger(runId)` — alias of tokenLedgerByRun query, returns `TokenMetric[]`
+- Added `getTokenTrend(days)` — JOINs token_metrics with runs, groups by date(started_at) + model, filters last N days
+- Added `getCostByRun(runId)` — aggregates token+cost per model, WHERE cost_usd IS NOT NULL to exclude NULL rows
+- Added `TokenTrendEntry` and `CostByRunEntry` types to `src/db/types.ts`
+- Added `tokenLedgerByRun`, `tokenTrendDays`, `costByRun` query keys/strings to `src/db/queries.ts`
+- Added `rowToTokenTrendEntry` and `rowToCostByRunEntry` row mappers to `DiagnosticDB.ts`
+- Added 4 unit tests in `tests/db.test.ts`; total 50 tests pass
+- Files changed: `src/db/types.ts`, `src/db/queries.ts`, `src/db/DiagnosticDB.ts`, `tests/db.test.ts`
+- **Learnings for future iterations:**
+  - SQLite `SUM()` naturally ignores NULLs but the AC explicitly requires `WHERE cost_usd IS NOT NULL` — use the WHERE clause so behavior is clear and testable
+  - `getTokenTrend` requires a JOIN with runs to filter by date range; `date('now', '-' || CAST(? AS TEXT) || ' days')` works for parameterized date arithmetic in SQLite
+  - `rowToTokenMetric` already used `as number | undefined` but needed fixing to `?? undefined` for null coercion — fixed in this story
+---
+
 ## 2026-03-20 - US-003
 - Replaced stub DiagnosticDB with real better-sqlite3 adapter
 - Added `close()` method; `isOpen()` now checks `db.open` property from better-sqlite3
