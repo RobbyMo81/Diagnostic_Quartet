@@ -5,7 +5,9 @@ export const QUERY_KEYS = {
   insertRun: "insertRun",
   updateRunStatus: "updateRunStatus",
   evidenceByRun: "evidenceByRun",
+  evidenceByRunAndLayer: "evidenceByRunAndLayer",
   artifactsByRun: "artifactsByRun",
+  artifactsByRunAndType: "artifactsByRunAndType",
   driftHistory: "driftHistory",
   tokenMetricsByRun: "tokenMetricsByRun",
   journalByRun: "journalByRun"
@@ -23,8 +25,12 @@ export const QUERIES: Record<QueryKey, string> = {
   updateRunStatus: "UPDATE runs SET status = ?, ended_at = ? WHERE id = ?",
   evidenceByRun:
     "SELECT id, run_id, osi_layer, title, status, details FROM evidence_records WHERE run_id = ?",
+  evidenceByRunAndLayer:
+    "SELECT id, run_id, osi_layer, title, status, details FROM evidence_records WHERE run_id = ? AND osi_layer = ?",
   artifactsByRun:
     "SELECT id, run_id, artifact_type, hash, size_bytes, diff_status FROM artifacts WHERE run_id = ?",
+  artifactsByRunAndType:
+    "SELECT id, run_id, artifact_type, hash, size_bytes, diff_status FROM artifacts WHERE run_id = ? AND artifact_type = ?",
   driftHistory:
     "SELECT baseline_run_id, compared_run_id, dimension, summary, changed FROM drift_history WHERE compared_run_id = ?",
   tokenMetricsByRun:

@@ -79,9 +79,29 @@ export class DiagnosticDB {
     return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToEvidence);
   }
 
+  public getFindings(runId: string): EvidenceRecord[] {
+    const stmt = this.connection().prepare(QUERIES.evidenceByRun);
+    return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToEvidence);
+  }
+
+  public getFindingsByLayer(runId: string, layer: string): EvidenceRecord[] {
+    const stmt = this.connection().prepare(QUERIES.evidenceByRunAndLayer);
+    return (stmt.all(runId, layer) as Array<Record<string, unknown>>).map(rowToEvidence);
+  }
+
   public getArtifactsByRun(runId: string): ArtifactRecord[] {
     const stmt = this.connection().prepare(QUERIES.artifactsByRun);
     return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToArtifact);
+  }
+
+  public getArtifacts(runId: string): ArtifactRecord[] {
+    const stmt = this.connection().prepare(QUERIES.artifactsByRun);
+    return (stmt.all(runId) as Array<Record<string, unknown>>).map(rowToArtifact);
+  }
+
+  public getArtifactsByType(runId: string, type: string): ArtifactRecord[] {
+    const stmt = this.connection().prepare(QUERIES.artifactsByRunAndType);
+    return (stmt.all(runId, type) as Array<Record<string, unknown>>).map(rowToArtifact);
   }
 
   public getDriftHistory(runId: string): DriftRecord[] {

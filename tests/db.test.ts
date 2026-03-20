@@ -185,6 +185,72 @@ describe("DiagnosticDB queries (with data)", () => {
   });
 });
 
+describe("DiagnosticDB findings and artifacts (US-006)", () => {
+  let db: DiagnosticDB;
+  let internal: import("better-sqlite3").Database;
+
+  beforeEach(() => {
+    db = makeDb();
+    internal = (db as unknown as { db: import("better-sqlite3").Database }).db;
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it("getFindings(runId) returns all evidence records for a run", () => {
+    internal
+      .prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)")
+      .run("e1", "run-A", "L3", "IP check", "ok");
+    internal
+      .prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)")
+      .run("e2", "run-B", "L4", "TCP check", "warn");
+
+    const results = db.getFindings("run-A");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ id: "e1", runId: "run-A", osiLayer: "L3" });
+  });
+
+  it("getFindingsByLayer(runId, layer) filters by osi_layer", () => {
+    internal
+      .prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)")
+      .run("e1", "run-A", "L3", "IP check", "ok");
+    internal
+      .prepare("INSERT INTO evidence_records(id, run_id, osi_layer, title, status) VALUES (?,?,?,?,?)")
+      .run("e2", "run-A", "L4", "TCP check", "warn");
+
+    const results = db.getFindingsByLayer("run-A", "L3");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ id: "e1", osiLayer: "L3" });
+  });
+
+  it("getArtifacts(runId) returns all artifacts for a run", () => {
+    internal
+      .prepare("INSERT INTO artifacts(id, run_id, artifact_type, hash, size_bytes, diff_status) VALUES (?,?,?,?,?,?)")
+      .run("a1", "run-A", "pcap", "abc123", 512, "same");
+    internal
+      .prepare("INSERT INTO artifacts(id, run_id, artifact_type, hash, size_bytes, diff_status) VALUES (?,?,?,?,?,?)")
+      .run("a2", "run-B", "log", "def456", 256, "changed");
+
+    const results = db.getArtifacts("run-A");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ id: "a1", runId: "run-A", artifactType: "pcap" });
+  });
+
+  it("getArtifactsByType(runId, type) filters by artifact_type", () => {
+    internal
+      .prepare("INSERT INTO artifacts(id, run_id, artifact_type, hash, size_bytes, diff_status) VALUES (?,?,?,?,?,?)")
+      .run("a1", "run-A", "pcap", "abc123", 512, "same");
+    internal
+      .prepare("INSERT INTO artifacts(id, run_id, artifact_type, hash, size_bytes, diff_status) VALUES (?,?,?,?,?,?)")
+      .run("a2", "run-A", "log", "def456", 256, "changed");
+
+    const results = db.getArtifactsByType("run-A", "pcap");
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ id: "a1", artifactType: "pcap" });
+  });
+});
+
 describe("DiagnosticDB run management", () => {
   let db: DiagnosticDB;
   let internal: import("better-sqlite3").Database;
