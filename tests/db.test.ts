@@ -1,20 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { DiagnosticDB } from "../src/db/DiagnosticDB";
-import { MIGRATIONS } from "../src/db/migrations";
 
 function makeDb(): DiagnosticDB {
   const db = new DiagnosticDB({ path: ":memory:" });
-  db.open();
-  // Apply schema so queries work
-  const raw = (db as unknown as { connection(): import("better-sqlite3").Database }).connection;
-  // Access the internal db directly via reflection for schema setup
-  const internal = (db as unknown as { db: import("better-sqlite3").Database }).db;
-  for (const migration of MIGRATIONS) {
-    for (const stmt of migration.statements) {
-      internal.exec(stmt);
-    }
-  }
+  db.open(); // open() applies migrations automatically
   return db;
 }
 

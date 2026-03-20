@@ -10,6 +10,7 @@ import type {
 } from "./types";
 
 import { QUERIES } from "./queries";
+import { DatabaseMigrationStore, MigrationRunner } from "./migrations";
 
 export interface DiagnosticDBOptions {
   path: string;
@@ -25,6 +26,7 @@ export class DiagnosticDB {
 
   public open(): this {
     this.db = new Database(this.path, { readonly: false });
+    new MigrationRunner().applyPending(new DatabaseMigrationStore(this.db));
     return this;
   }
 
