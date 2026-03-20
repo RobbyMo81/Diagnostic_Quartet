@@ -192,8 +192,8 @@
         "Tests pass"
       ],
       "priority": 12,
-      "passes": false,
-      "notes": ""
+      "passes": true,
+      "notes": "Added v2 migration (ALTER TABLE runs ADD COLUMN deleted_at TEXT) to MIGRATIONS array. Updated runs/runsByHost/runById queries to filter WHERE deleted_at IS NULL. Added softDeleteRun(runId, deletedAt?) to DiagnosticDB — sets deleted_at timestamp without DELETE. Added deletedAt? to Run type. Added migration tests: v1→v2 upgrade, idempotent rerun, deleted_at column presence, data preservation. Added 2 softDeleteRun unit tests in db.test.ts. 87 tests pass."
     }
   ]
 }

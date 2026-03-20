@@ -159,6 +159,23 @@ Started: Fri Mar 20 01:04:31 PM PDT 2026
   - `<time dateTime>` attribute should contain the raw ISO timestamp; `textContent` shows human-readable form via `toLocaleString()`
 ---
 
+## 2026-03-20 - US-012
+- Added v2 migration `{ version: 2, name: "soft_delete_runs", statements: ["ALTER TABLE runs ADD COLUMN deleted_at TEXT"] }` to MIGRATIONS array in migrations.ts
+- Updated `runs`, `runsByHost`, `runById` queries in queries.ts to add `AND deleted_at IS NULL` filter — all production read paths exclude soft-deleted rows
+- Added `softDeleteRun(runId, deletedAt?)` to DiagnosticDB — sets deleted_at to provided timestamp or `new Date().toISOString()`, never uses DELETE
+- Added `softDeleteRun` query key/SQL to queries.ts
+- Added `deletedAt?` field to `Run` interface in types.ts; updated `rowToRun` to map `deleted_at`
+- Added 3 new migration tests: v1→v2 upgrade path, deleted_at column presence, data preservation through upgrade
+- Added 2 unit tests in db.test.ts: softDeleteRun hides run from listRuns/getRun, softDeleteRun sets deleted_at without removing row
+- Updated old "applies v1 migration" test to reflect new expectation `[1, 2]`; updated version assertion from 1→2 in DiagnosticDB integration test
+- Files changed: `src/db/migrations.ts`, `src/db/types.ts`, `src/db/queries.ts`, `src/db/DiagnosticDB.ts`, `tests/migrations.test.ts`, `tests/db.test.ts`
+- **Learnings for future iterations:**
+  - v2 migration uses `ALTER TABLE runs ADD COLUMN deleted_at TEXT` — SQLite allows adding nullable columns; existing rows get NULL (verified in upgrade test)
+  - All run-listing queries must include `AND deleted_at IS NULL` — forgetting this allows deleted runs to appear in UI
+  - `softDeleteRun` uses UPDATE not DELETE — this is the key invariant; never add DELETE FROM runs to production query paths
+  - When adding a new migration version, update existing tests that assert `applied` array or version number (they were pinned to v1)
+---
+
 ## 2026-03-20 - US-003
 - Replaced stub DiagnosticDB with real better-sqlite3 adapter
 - Added `close()` method; `isOpen()` now checks `db.open` property from better-sqlite3
