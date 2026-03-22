@@ -6,26 +6,71 @@ import type { ViteDevServer } from "vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { DiagnosticDB } from "./src/db/DiagnosticDB";
 import { resolveDbPath } from "./src/db/config";
-import { createTelemetryLogger } from "./src/telemetry/logger";
+import { createTelemetryLogger, type TelemetryPayload } from "./src/telemetry/logger";
+import { TelemetryStorageWatch } from "./src/telemetry/storageWatch";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-function duetApiPlugin() {
-  const logger = createTelemetryLogger("duet-api");
+function createJsonlTelemetrySink(logPath: string) {
+  const storageWatch = new TelemetryStorageWatch({
+    directory: dirname(logPath),
+    baseName: "duet-events",
+    minTotalBytes: 100 * 1024 * 1024,
+    maxTotalBytes: 150 * 1024 * 1024,
+    maxFileBytes: 25 * 1024 * 1024,
+    watchIntervalMs: 5_000
+  });
 
+  storageWatch.startWatch();
+
+  return {
+    write(payload: TelemetryPayload): void {
+      storageWatch.write(payload);
+    },
+    stop(): void {
+      storageWatch.stopWatch();
+    }
+  };
+}
+
+function duetApiPlugin() {
   return {
     name: "duet-api",
     configureServer(server: ViteDevServer) {
       let dbPath: string | undefined;
       let db: DiagnosticDB | null = null;
 
+      let telemetryLogPath = process.env.DUET_EVENT_LOG_PATH;
+
       try {
         dbPath = resolveDbPath(process.env.DIAGNOSTIC_DB_PATH);
       } catch (e) {
+        // Deferred until logger initialization.
+      }
+
+      if (!telemetryLogPath && dbPath) {
+        telemetryLogPath = join(dirname(dbPath), "duet-events.jsonl");
+      }
+
+      const telemetrySink = telemetryLogPath ? createJsonlTelemetrySink(telemetryLogPath) : null;
+      const logger = createTelemetryLogger("duet-api", telemetrySink
+        ? { sink: telemetrySink.write }
+        : undefined);
+
+      logger.info({
+        event: "telemetry.sink",
+        message: telemetryLogPath
+          ? "Telemetry JSONL sink enabled"
+          : "Telemetry sink disabled; console-only logging",
+        details: {
+          telemetryLogPath: telemetryLogPath ?? null
+        }
+      });
+
+      if (!dbPath) {
         logger.warn({
           event: "db.path.missing",
-          message: "Canonical workspace DB not resolvable; panels will show empty state",
-          error: e
+          message: "Canonical workspace DB not resolvable; panels will show empty state"
         });
       }
 
@@ -171,6 +216,7 @@ function duetApiPlugin() {
 
       server.httpServer?.once("close", () => {
         db?.close();
+        telemetrySink?.stop();
         logger.info({
           event: "server.close",
           message: "Vite API server closed"

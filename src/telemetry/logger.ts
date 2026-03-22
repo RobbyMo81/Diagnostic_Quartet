@@ -8,6 +8,21 @@ interface TelemetryEvent {
   error?: unknown;
 }
 
+export interface TelemetryPayload {
+  scope: string;
+  level: TelemetryLevel;
+  event: string;
+  message: string;
+  requestId?: string;
+  details?: Record<string, unknown>;
+  error?: Record<string, unknown>;
+  timestamp: string;
+}
+
+interface TelemetryLoggerOptions {
+  sink?: (payload: TelemetryPayload) => void;
+}
+
 function normalizeError(error: unknown): Record<string, unknown> | undefined {
   if (error instanceof Error) {
     return {
@@ -24,8 +39,13 @@ function normalizeError(error: unknown): Record<string, unknown> | undefined {
   return { value: String(error) };
 }
 
-function emit(scope: string, level: TelemetryLevel, entry: TelemetryEvent): void {
-  const payload = {
+function emit(
+  scope: string,
+  level: TelemetryLevel,
+  entry: TelemetryEvent,
+  options?: TelemetryLoggerOptions
+): void {
+  const payload: TelemetryPayload = {
     scope,
     level,
     event: entry.event,
@@ -37,18 +57,35 @@ function emit(scope: string, level: TelemetryLevel, entry: TelemetryEvent): void
   };
 
   console[level](JSON.stringify(payload));
+
+  if (options?.sink) {
+    try {
+      options.sink(payload);
+    } catch (sinkError) {
+      console.warn(
+        JSON.stringify({
+          scope,
+          level: "warn",
+          event: "telemetry.sink.failed",
+          message: "Failed to write telemetry payload to sink",
+          error: normalizeError(sinkError),
+          timestamp: new Date().toISOString()
+        })
+      );
+    }
+  }
 }
 
-export function createTelemetryLogger(scope: string) {
+export function createTelemetryLogger(scope: string, options?: TelemetryLoggerOptions) {
   return {
     info(entry: TelemetryEvent): void {
-      emit(scope, "info", entry);
+      emit(scope, "info", entry, options);
     },
     warn(entry: TelemetryEvent): void {
-      emit(scope, "warn", entry);
+      emit(scope, "warn", entry, options);
     },
     error(entry: TelemetryEvent): void {
-      emit(scope, "error", entry);
+      emit(scope, "error", entry, options);
     }
   };
 }

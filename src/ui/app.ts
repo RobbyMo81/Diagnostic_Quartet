@@ -23,6 +23,7 @@ import { JournalTimeline } from "./panels/JournalTimeline";
 import { QuartetView } from "./panels/QuartetView";
 import { RunSelector } from "./panels/RunSelector";
 import { TokenDashboard } from "./panels/TokenDashboard";
+import { telemetryError, telemetryInfo, telemetryWarn } from "./telemetry";
 import { TrioView } from "./panels/TrioView";
 
 class App {
@@ -65,19 +66,44 @@ class App {
 
   public mount(target: HTMLElement): void {
     this.render(target);
+    telemetryInfo({
+      event: "ui.mount",
+      message: "Duet UI mounted"
+    });
     void this.loadRuns();
   }
 
   private async loadRuns(): Promise<void> {
     try {
       this.runs = await fetchRuns(this.selectedHost || undefined);
+      telemetryInfo({
+        event: "runs.load.succeeded",
+        message: "Loaded runs for selector",
+        details: {
+          selectedHost: this.selectedHost || null,
+          runCount: this.runs.length
+        }
+      });
     } catch {
       this.runs = [];
+      telemetryWarn({
+        event: "runs.load.failed",
+        message: "Failed to load runs; using empty list",
+        details: {
+          selectedHost: this.selectedHost || null
+        }
+      });
     }
     this.render();
   }
 
   private async onRunSelected(runId: string): Promise<void> {
+    telemetryInfo({
+      event: "run.selected",
+      message: "Run selected in UI",
+      details: { runId }
+    });
+
     this.activeRunId = runId;
     this.artifacts = null;
     this.findings = null;
@@ -103,8 +129,27 @@ class App {
       this.tokenLedger = tokenLedger;
       this.tokenTrend = tokenTrend;
       this.journalEntries = journalEntries;
+      telemetryInfo({
+        event: "panels.load.succeeded",
+        message: "Loaded run panels",
+        details: {
+          runId,
+          artifacts: artifacts.length,
+          findings: findings.length,
+          driftRows: driftHistory.length,
+          tokenRows: tokenLedger.length,
+          tokenTrendRows: tokenTrend.length,
+          journalRows: journalEntries.length
+        }
+      });
     } catch (e) {
       console.error("[duet] Failed to load panel data:", e);
+      telemetryError({
+        event: "panels.load.failed",
+        message: "Failed to load panel data",
+        details: { runId },
+        error: e
+      });
     }
     this.render();
   }
@@ -147,6 +192,11 @@ class App {
     input.value = this.selectedHost;
     input.addEventListener("change", () => {
       this.selectedHost = input.value.trim();
+      telemetryInfo({
+        event: "host.filter.changed",
+        message: "Host filter changed",
+        details: { selectedHost: this.selectedHost || null }
+      });
       this.driftHistory = null;
       this.render();
       void this.loadRuns();
@@ -162,8 +212,23 @@ class App {
   private async reloadDrift(): Promise<void> {
     try {
       this.driftHistory = await fetchDriftHistory(this.selectedHost);
+      telemetryInfo({
+        event: "drift.load.succeeded",
+        message: "Drift history loaded",
+        details: {
+          selectedHost: this.selectedHost || null,
+          driftRows: this.driftHistory.length
+        }
+      });
     } catch {
       this.driftHistory = [];
+      telemetryWarn({
+        event: "drift.load.failed",
+        message: "Failed to load drift history; using empty list",
+        details: {
+          selectedHost: this.selectedHost || null
+        }
+      });
     }
     this.render();
   }

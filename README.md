@@ -80,6 +80,51 @@ location is non-compliant.
 - API failures are surfaced to callers with JSON error payloads and an
   `X-Request-Id` response header to correlate failures with logs.
 
+### Agent-usable JSON event logging
+
+Duet now emits newline-delimited JSON (JSONL) events suitable for automated
+agent ingestion:
+
+- API/server events: `duet-api` scope from `vite.config.ts`
+- UI/browser events: `duet-ui` scope from `src/ui/telemetry.ts`
+
+Default sink path:
+
+- `<workspace>/.Diagnostic_Quartet/duet-events.jsonl`
+
+Override sink path:
+
+- `DUET_EVENT_LOG_PATH=/abs/path/to/events.jsonl`
+
+Retention behavior (stateful watch):
+
+- Telemetry is written as rotated JSONL files in the sink directory with
+  `duet-events-*.jsonl` naming.
+- A stateful watcher enforces total stored telemetry between **100 MB and
+  150 MB**.
+- When total size exceeds 150 MB, Duet deletes the **oldest files first** until
+  retained size falls to approximately 100 MB.
+- Watch state persists in `duet-events.state.json` to preserve rotation order
+  across restarts.
+
+Each JSON object includes:
+
+- `scope`: `duet-api` or `duet-ui`
+- `level`: `info`, `warn`, `error`
+- `event`: stable event key (for example `api.request`, `api.response.error`,
+  `panels.load.failed`)
+- `message`: human-readable summary
+- `requestId`: optional request correlation id
+- `details`: optional event metadata object
+- `error`: optional normalized error object
+- `timestamp`: ISO-8601 UTC timestamp
+
+Example event:
+
+```json
+{"scope":"duet-api","level":"info","event":"api.response","message":"API request completed","requestId":"f1f3...","details":{"method":"GET","pathname":"/api/runs","statusCode":200,"durationMs":8},"timestamp":"2026-03-22T23:10:22.418Z"}
+```
+
 ## Shared Run-State Contract
 
 Connected family operation requires a strict run-state contract:
