@@ -43,7 +43,7 @@ describe("RunSelector", () => {
     const runs: Run[] = [
       { id: "run-abc", host: "/h", startedAt: "2026-01-01T00:00:00Z", status: "running" }
     ];
-    const selector = new RunSelector((id) => selected.push(id));
+    const selector = new RunSelector((id: string) => selected.push(id));
     const el = selector.render(runs);
     (el.querySelector("button") as HTMLButtonElement).click();
     expect(selected).toEqual(["run-abc"]);

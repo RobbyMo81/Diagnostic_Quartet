@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Diagnostic Duet</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: "IBM Plex Sans", "Segoe UI", sans-serif;
+        background: #f4f1ea;
+        color: #1f2421;
+      }
+
+      body {
+        margin: 0;
+        background:
+          radial-gradient(circle at top right, rgba(194, 87, 45, 0.14), transparent 28%),
+          linear-gradient(180deg, #f7f3eb 0%, #efe7da 100%);
+      }
+
+      #app {
+        display: grid;
+        gap: 16px;
+        padding: 24px;
+      }
+
+      .panel {
+        border: 1px solid #d8ccb7;
+        border-radius: 14px;
+        background: rgba(255, 252, 247, 0.92);
+        box-shadow: 0 10px 30px rgba(58, 42, 27, 0.08);
+        padding: 16px;
+      }
+
+      h1, h2, h3, p {
+        margin-top: 0;
+      }
+
+      button, input, select, textarea {
+        font: inherit;
+      }
+
+      textarea, input, select {
+        width: 100%;
+        box-sizing: border-box;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      th, td {
+        border-bottom: 1px solid #e8dece;
+        padding: 8px 6px;
+        text-align: left;
+        vertical-align: top;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./app.ts"></script>
+  </body>
+</html>

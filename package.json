@@ -5,9 +5,9 @@
   "type": "module",
   "description": "Diagnostic Duet seed project",
   "scripts": {
-    "dev": "vite src/ui",
-    "build": "tsc --noEmit && vite build src/ui",
-    "preview": "vite preview src/ui",
+    "dev": "vite --config vite.config.ts",
+    "build": "tsc --noEmit && vite build --config vite.config.ts",
+    "preview": "vite preview --config vite.config.ts",
     "test": "vitest run",
     "open": "tsx src/index.ts"
   },

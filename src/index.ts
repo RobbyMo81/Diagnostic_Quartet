@@ -4,7 +4,7 @@ import { resolveDbPath } from "./db/config.js";
 function printUsage(): void {
   console.log(
     "Usage: duet open [--db <path>]\n" +
-      "  --db <path>  Path to diagnostic_family.db (overrides DUET_DB_PATH and default)"
+      "  --db <path>  Optional validation input; must equal the canonical workspace DB path"
   );
 }
 
@@ -43,7 +43,7 @@ function main(argv: string[]): void {
 
   const child = spawn(
     "npx",
-    ["vite", "--root", "src/ui", "--open"],
+    ["vite", "--config", "vite.config.ts", "--open"],
     {
       stdio: "inherit",
       shell: true,
